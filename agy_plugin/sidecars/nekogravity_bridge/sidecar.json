@@ -1,0 +1,5 @@
+{
+  "name": "nekogravity_bridge",
+  "command": "python",
+  "args": ["-S", "-B", "-X", "utf8", "${ANTIGRAVITY_PLUGIN_ROOT}/sidecars/nekogravity_bridge/sidecar.py"]
+}

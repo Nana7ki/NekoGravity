@@ -1,0 +1,21 @@
+# Local assets, prompts and runtime data
+art_raw/
+.codex_prompts/
+data/
+*.sqlite*
+*.log
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+dist/
+build/
+*.egg-info/
+out/
+!docs/screenshots/
+!docs/screenshots/**
+.env*
+*.pem
+*.key
+*.pfx
+

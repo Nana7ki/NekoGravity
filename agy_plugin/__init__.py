@@ -1,0 +1,1 @@
+"""NekoGravity local Antigravity plugin."""

@@ -1,0 +1,6 @@
+{
+  "hooks": {
+    "Stop": [{"hooks": [{"type": "command", "command": "python -S -B -X utf8 \"${ANTIGRAVITY_PLUGIN_ROOT}/hook_runner.py\" Stop", "timeout": 2}]}],
+    "SessionStart": [{"hooks": [{"type": "command", "command": "python -S -B -X utf8 \"${ANTIGRAVITY_PLUGIN_ROOT}/hook_runner.py\" SessionStart", "timeout": 2}]}]
+  }
+}
