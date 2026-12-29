@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>星米</title>
+  <link rel="stylesheet" href="/panel/panel.css">
+  <style>
+    .composer-top, .quick-prompts { flex-wrap: wrap }
+    .quick-prompts { flex-basis: max-content }
+    .chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere }
+  </style>
+  <script type="module" src="/panel/panel.js"></script>
+</head>
+<body data-view="chat" data-detached="false">
+<header class="topbar">
+  <div class="brand">
+    <svg class="star" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M15 1Q17 14 30 16Q17 17 15 31Q13 18 1 16Q14 13 15 1"/><path fill="#83e1ed" d="M26 0Q27 5 32 6Q27 7 26 12Q25 7 20 6Q25 5 26 0"/></svg>
+    <div class="brand-text">
+      <h1 id="who">星米</h1>
+      <div id="heartbeat"><i></i><span id="status-line">伸个懒腰…</span></div>
+    </div>
+  </div>
+  <div class="top-actions" role="toolbar" aria-label="快捷操作">
+    <button type="button" id="btn-vault" class="icon-btn" data-nav="vault" title="背包" aria-label="打开背包" aria-pressed="false">
+      <span data-icon="bag"></span>
+      <span id="vault-badge" class="pill-count" hidden>0</span>
+    </button>
+    <button type="button" id="desktop" class="icon-btn" data-icon="expand" title="让星米到桌面上陪你" aria-label="让星米到桌面上陪你"></button>
+    <button type="button" id="btn-prefs" class="icon-btn" data-nav="prefs" data-icon="sliders" title="偏好与记事" aria-label="打开偏好与记事" aria-pressed="false"></button>
+  </div>
+</header>
+
+<main class="shell">
+  <!-- 主对话视图：始终以“和星米在一起聊”为中心 -->
+  <section id="view-chat" class="view-chat">
+    <div id="detached-banner" class="detached-banner" hidden>
+      <span id="detached-text">星米在桌面上陪你</span>
+      <button type="button" id="btn-recall" class="ghost-btn">叫回侧栏</button>
+    </div>
+
+    <div id="stage" aria-label="星米互动舞台">
+      <canvas id="sky"></canvas>
+      <div id="shadow"></div>
+      <canvas id="body" aria-label="可以摸头、戳脸、拖动，或拖入文件放进背包"></canvas>
+      <canvas id="overlay"></canvas>
+      <span id="pose">等我一下…</span>
+      <span class="drop">松手就能放进背包</span>
+    </div>
+
+    <div class="chat-panel">
+      <div id="context-bar" class="context-bar" hidden>
+        <span class="ctx-dot"></span>
+        <span id="context-text"></span>
+      </div>
+
+      <div id="log" role="log" aria-live="polite"></div>
+
+      <form id="ask" class="composer">
+        <div class="composer-top">
+          <div class="part-switch" role="group" aria-label="选择聊天或工作">
+            <button type="button" data-part="chat" aria-pressed="true">陪伴</button>
+            <button type="button" data-part="work" aria-pressed="false">工作</button>
+          </div>
+          <div id="quick-prompts" class="quick-prompts"></div>
+        </div>
+        <div class="composer-row">
+          <input id="message" autocomplete="off" placeholder="和星米说两句…" aria-label="聊天内容" required maxlength="4096">
+          <button type="submit" class="primary send-btn" data-icon="send" aria-label="发送" title="发送"></button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- 背包视图 -->
+  <section id="vault" class="subview" hidden>
+    <div class="subhead">
+      <h2>星米的背包</h2>
+      <button type="button" class="ghost-btn" data-nav="chat">返回聊天</button>
+    </div>
+    <button type="button" id="choose" class="dropzone" data-icon="bag">选文件放进背包，也可以拖给星米</button>
+    <input id="files" type="file" multiple hidden>
+    <p class="hint">从这里放进背包的是副本。取回时优先放回原目录，找不到原目录就放到桌面，重名时会自动改名。</p>
+    <div id="items" class="list"></div>
+  </section>
+
+  <!-- 偏好与记事视图（低频设置收纳于此，绝不打扰主对话） -->
+  <section id="view-prefs" class="subview" hidden>
+    <div class="subhead">
+      <h2>偏好与记事</h2>
+      <button type="button" class="ghost-btn" data-nav="chat">返回聊天</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">让星米待在哪儿</div>
+      <div id="modes" class="seg" role="group" aria-label="出现在哪里">
+        <button type="button" data-mode="sidecar_panel" aria-pressed="true">侧栏</button>
+        <button type="button" data-mode="desktop_pet" aria-pressed="false">全桌面悬浮</button>
+      </div>
+      <p id="mode-hint" class="hint">在桌面上，按 Ctrl + Alt + N 隐藏或唤回星米。右键点她可以选动作，也能叫她回侧栏。</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">互动与活跃度</div>
+      <p class="hint">对话风格与称呼已自动连通你当前的 AGY，无需单独设定人设。</p>
+      <div id="activity-group" class="seg" role="group" aria-label="桌宠活跃度">
+        <button type="button" data-activity="quiet">安静</button>
+        <button type="button" data-activity="balanced" aria-pressed="true">适中</button>
+        <button type="button" data-activity="lively">元气</button>
+      </div>
+    </div>
+
+    <div id="memory" class="card">
+      <div class="row card-head">
+        <span class="card-title">星米记住的事</span>
+        <label class="toggle"><input id="auto-memory" type="checkbox" checked> 自动记事</label>
+      </div>
+      <p id="memory-summary" class="hint">开启后，星米会从 AGY 对话里记下你的偏好。你也可以直接写在这里。</p>
+      <form id="edit" class="note-form">
+        <textarea id="note" rows="2" placeholder="想让星米记住什么？" required aria-label="记事内容" maxlength="4096"></textarea>
+        <div class="row">
+          <button type="button" id="backup" class="ghost-btn" data-icon="save" title="备份全部记忆">备份</button>
+          <button type="button" id="cancel" class="ghost-btn" hidden>取消</button>
+          <button type="submit" id="save" class="primary">记住这件事</button>
+        </div>
+      </form>
+      <form id="search" class="row search-row">
+        <input id="query" placeholder="搜一搜记事…" aria-label="关键词" maxlength="256">
+        <button type="submit" class="ghost-btn" data-icon="search" aria-label="筛选">筛选</button>
+      </form>
+      <div id="notes" class="list"></div>
+    </div>
+
+    <div id="quota-card" class="card" hidden>
+      <div class="card-title">AGY 对话额度</div>
+      <div id="quota"></div>
+    </div>
+    <p id="skin" class="hint">外观 · 双子星 · 星夜</p>
+  </section>
+</main>
+
+<output id="notice" role="status" hidden></output>
+</body>
+</html>

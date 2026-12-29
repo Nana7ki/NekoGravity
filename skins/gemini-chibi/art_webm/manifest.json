@@ -1,0 +1,619 @@
+{
+  "version": 1,
+  "skin": "gemini-chibi",
+  "canvas": {
+    "width": 640,
+    "height": 960,
+    "feetY": 916,
+    "cx": 320,
+    "refHeight": 710
+  },
+  "aliases": {
+    "idle_relaxed": [
+      "idle"
+    ],
+    "coaxed": [
+      "petting",
+      "happy",
+      "idle"
+    ],
+    "shy": [
+      "petting",
+      "idle"
+    ],
+    "petting": [
+      "happy",
+      "idle"
+    ],
+    "happy": [
+      "idle"
+    ],
+    "sit_ledge": [
+      "idle"
+    ],
+    "sleeping": [
+      "idle"
+    ],
+    "sleepy_yawn": [
+      "sleeping",
+      "idle"
+    ],
+    "working": [
+      "idle"
+    ],
+    "thinking": [
+      "working",
+      "idle"
+    ],
+    "annoyed": [
+      "idle"
+    ],
+    "error_sweat": [
+      "annoyed",
+      "idle"
+    ],
+    "quota_sad": [
+      "annoyed",
+      "idle"
+    ],
+    "curious_peek": [
+      "idle"
+    ],
+    "surprised": [
+      "curious_peek",
+      "idle"
+    ],
+    "edge_left_peek": [
+      "curious_peek",
+      "idle"
+    ],
+    "dizzy": [
+      "annoyed",
+      "idle"
+    ],
+    "feed_open": [
+      "idle"
+    ],
+    "eating": [
+      "idle"
+    ],
+    "spit_proud": [
+      "happy",
+      "idle"
+    ]
+  },
+  "clips": {
+    "idle": {
+      "file": "idle.webm",
+      "fps": 24,
+      "frames": 87,
+      "duration": 3.625,
+      "loop": true,
+      "anchor": "feet",
+      "facing": "right",
+      "cycleFrames": 87,
+      "stridePx": 0.0,
+      "grip": [
+        312,
+        221
+      ],
+      "mouth": [
+        339,
+        343
+      ],
+      "bodyBox": [
+        104,
+        169,
+        478,
+        750
+      ],
+      "alphaVerified": true
+    },
+    "walk": {
+      "file": "walk.webm",
+      "fps": 24,
+      "frames": 35,
+      "duration": 1.4583333333333333,
+      "loop": true,
+      "anchor": "feet",
+      "facing": "right",
+      "cycleFrames": 35,
+      "stridePx": 489.35,
+      "grip": [
+        317,
+        239
+      ],
+      "mouth": [
+        323,
+        361
+      ],
+      "bodyBox": [
+        42,
+        173,
+        450,
+        746
+      ],
+      "alphaVerified": true
+    },
+    "drag": {
+      "file": "drag.webm",
+      "fps": 24,
+      "frames": 85,
+      "duration": 3.5416666666666665,
+      "loop": true,
+      "anchor": "grip",
+      "facing": "right",
+      "cycleFrames": 85,
+      "stridePx": 0.0,
+      "grip": [
+        320,
+        145
+      ],
+      "mouth": [
+        345,
+        270
+      ],
+      "bodyBox": [
+        62,
+        95,
+        540,
+        755
+      ],
+      "alphaVerified": true
+    },
+    "annoyed": {
+      "file": "annoyed.webm",
+      "fps": 24,
+      "frames": 93,
+      "duration": 3.875,
+      "loop": true,
+      "anchor": "feet",
+      "facing": "right",
+      "cycleFrames": 93,
+      "stridePx": 0.0,
+      "grip": [
+        284,
+        221
+      ],
+      "mouth": [
+        311,
+        346
+      ],
+      "bodyBox": [
+        82,
+        170,
+        536,
+        748
+      ],
+      "alphaVerified": true
+    },
+    "working": {
+      "file": "working.webm",
+      "fps": 24,
+      "frames": 94,
+      "duration": 3.9166666666666665,
+      "loop": true,
+      "anchor": "feet",
+      "facing": "right",
+      "cycleFrames": 94,
+      "stridePx": 0.0,
+      "grip": [
+        312,
+        223
+      ],
+      "mouth": [
+        338,
+        346
+      ],
+      "bodyBox": [
+        107,
+        175,
+        483,
+        743
+      ],
+      "alphaVerified": true
+    },
+    "eating": {
+      "file": "eating.webm",
+      "fps": 24,
+      "frames": 96,
+      "duration": 4.0,
+      "loop": false,
+      "anchor": "feet",
+      "facing": "right",
+      "cycleFrames": 96,
+      "stridePx": 0.0,
+      "grip": [
+        321,
+        222
+      ],
+      "mouth": [
+        338,
+        343
+      ],
+      "bodyBox": [
+        118,
+        172,
+        454,
+        746
+      ],
+      "alphaVerified": true
+    },
+    "sleeping": {
+      "file": "sleeping.webm",
+      "fps": 24,
+      "frames": 66,
+      "duration": 2.75,
+      "loop": true,
+      "anchor": "feet",
+      "facing": "right",
+      "cycleFrames": 66,
+      "stridePx": 0.0,
+      "grip": [
+        296,
+        544
+      ],
+      "mouth": [
+        312,
+        633
+      ],
+      "bodyBox": [
+        72,
+        467,
+        400,
+        451
+      ],
+      "alphaVerified": true
+    },
+    "petting": {
+      "file": "petting.webm",
+      "fps": 24,
+      "frames": 184,
+      "duration": 7.666666666666667,
+      "loop": true,
+      "anchor": "feet",
+      "facing": "right",
+      "cycleFrames": 184,
+      "stridePx": 0.0,
+      "grip": [
+        332,
+        222
+      ],
+      "mouth": [
+        342,
+        343
+      ],
+      "bodyBox": [
+        109,
+        159,
+        465,
+        759
+      ],
+      "alphaVerified": true
+    },
+    "sit_ledge": {
+      "file": "sit_ledge.webm",
+      "fps": 24,
+      "frames": 94,
+      "duration": 3.9166666666666665,
+      "loop": true,
+      "anchor": "seat",
+      "facing": "right",
+      "cycleFrames": 94,
+      "stridePx": 0.0,
+      "grip": [
+        320,
+        196
+      ],
+      "seat": [
+        320,
+        550
+      ],
+      "mouth": [
+        326,
+        308
+      ],
+      "bodyBox": [
+        68,
+        141,
+        520,
+        691
+      ],
+      "alphaVerified": true
+    },
+    "happy": {
+      "file": "happy.webm",
+      "fps": 24,
+      "frames": 95,
+      "duration": 3.9583333333333335,
+      "loop": true,
+      "anchor": "feet",
+      "facing": "right",
+      "cycleFrames": 95,
+      "stridePx": 0.0,
+      "grip": [
+        308,
+        207
+      ],
+      "mouth": [
+        315,
+        324
+      ],
+      "bodyBox": [
+        33,
+        136,
+        583,
+        783
+      ],
+      "alphaVerified": true
+    },
+    "spit_proud": {
+      "file": "spit_proud.webm",
+      "fps": 24,
+      "frames": 96,
+      "duration": 4.0,
+      "loop": false,
+      "anchor": "feet",
+      "facing": "right",
+      "cycleFrames": 96,
+      "stridePx": 0.0,
+      "grip": [
+        299,
+        223
+      ],
+      "mouth": [
+        323,
+        347
+      ],
+      "bodyBox": [
+        72,
+        169,
+        543,
+        749
+      ],
+      "alphaVerified": true
+    },
+    "curious_peek": {
+      "file": "curious_peek.webm",
+      "fps": 24,
+      "frames": 50,
+      "duration": 2.0833333333333335,
+      "loop": true,
+      "anchor": "feet",
+      "facing": "right",
+      "cycleFrames": 50,
+      "stridePx": 0.0,
+      "grip": [
+        309,
+        224
+      ],
+      "mouth": [
+        313,
+        344
+      ],
+      "bodyBox": [
+        74,
+        170,
+        544,
+        749
+      ],
+      "alphaVerified": true
+    },
+    "dizzy": {
+      "file": "dizzy.webm",
+      "fps": 24,
+      "frames": 96,
+      "duration": 4.0,
+      "loop": false,
+      "anchor": "feet",
+      "facing": "right",
+      "cycleFrames": 96,
+      "stridePx": 0.0,
+      "grip": [
+        310,
+        222
+      ],
+      "mouth": [
+        338,
+        346
+      ],
+      "bodyBox": [
+        89,
+        171,
+        491,
+        748
+      ],
+      "alphaVerified": true
+    },
+    "feed_open": {
+      "file": "feed_open.webm",
+      "fps": 24,
+      "frames": 96,
+      "duration": 4.0,
+      "loop": false,
+      "anchor": "feet",
+      "facing": "right",
+      "cycleFrames": 96,
+      "stridePx": 0.0,
+      "grip": [
+        312,
+        222
+      ],
+      "mouth": [
+        339,
+        346
+      ],
+      "bodyBox": [
+        80,
+        168,
+        527,
+        750
+      ],
+      "alphaVerified": true
+    },
+    "sleep_enter": {
+      "file": "sleep_enter.webm",
+      "fps": 24,
+      "frames": 96,
+      "duration": 4.0,
+      "loop": false,
+      "anchor": "feet",
+      "facing": "right",
+      "cycleFrames": 96,
+      "stridePx": 0.0,
+      "grip": [
+        312,
+        213
+      ],
+      "mouth": [
+        339,
+        335
+      ],
+      "bodyBox": [
+        57,
+        159,
+        536,
+        761
+      ],
+      "alphaVerified": true
+    },
+    "sleep_wake": {
+      "file": "sleep_wake.webm",
+      "fps": 24,
+      "frames": 96,
+      "duration": 4.0,
+      "loop": false,
+      "anchor": "feet",
+      "facing": "right",
+      "cycleFrames": 96,
+      "stridePx": 0.0,
+      "grip": [
+        296,
+        543
+      ],
+      "mouth": [
+        312,
+        632
+      ],
+      "bodyBox": [
+        52,
+        160,
+        542,
+        760
+      ],
+      "alphaVerified": true
+    },
+    "work_enter": {
+      "file": "work_enter.webm",
+      "fps": 30,
+      "frames": 20,
+      "duration": 0.6666666666666666,
+      "loop": false,
+      "anchor": "feet",
+      "facing": "right",
+      "cycleFrames": 20,
+      "stridePx": 0,
+      "grip": [
+        312,
+        223
+      ],
+      "mouth": [
+        338,
+        346
+      ],
+      "bodyBox": [
+        110,
+        172,
+        474,
+        746
+      ],
+      "alphaVerified": true
+    },
+    "work_exit": {
+      "file": "work_exit.webm",
+      "fps": 30,
+      "frames": 20,
+      "duration": 0.6666666666666666,
+      "loop": false,
+      "anchor": "feet",
+      "facing": "right",
+      "cycleFrames": 20,
+      "stridePx": 0,
+      "grip": [
+        312,
+        223
+      ],
+      "mouth": [
+        338,
+        346
+      ],
+      "bodyBox": [
+        108,
+        172,
+        464,
+        746
+      ],
+      "alphaVerified": true
+    },
+    "sit_enter": {
+      "file": "sit_enter.webm",
+      "fps": 30,
+      "frames": 22,
+      "duration": 0.7333333333333333,
+      "loop": false,
+      "anchor": "seat",
+      "facing": "right",
+      "cycleFrames": 22,
+      "stridePx": 0,
+      "grip": [
+        320,
+        196
+      ],
+      "seat": [
+        320,
+        550
+      ],
+      "mouth": [
+        326,
+        308
+      ],
+      "bodyBox": [
+        68,
+        108,
+        507,
+        810
+      ],
+      "alphaVerified": true
+    },
+    "sit_exit": {
+      "file": "sit_exit.webm",
+      "fps": 30,
+      "frames": 22,
+      "duration": 0.7333333333333333,
+      "loop": false,
+      "anchor": "seat",
+      "facing": "right",
+      "cycleFrames": 22,
+      "stridePx": 0,
+      "grip": [
+        320,
+        196
+      ],
+      "seat": [
+        320,
+        550
+      ],
+      "mouth": [
+        326,
+        308
+      ],
+      "bodyBox": [
+        67,
+        110,
+        506,
+        809
+      ],
+      "alphaVerified": true
+    }
+  }
+}

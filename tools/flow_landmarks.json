@@ -1,0 +1,125 @@
+{
+  "units": "PNG pixels from top left, L/R as viewed. Skull contour excludes ears and flyaway. Grip is the hair whorl. Pelvis and shoulders are projected joint centres under clothing. Seat is a projected hip contact guide only (no seated source here).",
+  "bones": {
+    "head": ["skullTop", "chin", 4],
+    "torso": ["neck", "pelvis", 3],
+    "shoulders": ["shoulderL", "shoulderR", 2],
+    "eyes": ["eyeL", "eyeR", 1]
+  },
+  "poses": {
+    "idle": {
+      "source": "idle.png", "size": [720,1280],
+      "confidence": {"head": 1, "torso": 1, "shoulders": 0.88, "eyes": 1},
+      "points": {
+        "skullTop": [339,136],
+        "chin": [368,370],
+        "eyeL": [318.5,313.5],
+        "eyeR": [393.5,291.5],
+        "neck": [363,389],
+        "shoulderL": [254,422],
+        "shoulderR": [443,397],
+        "pelvis": [336,650],
+        "soleL": [324,1183],
+        "soleR": [425,1081],
+        "grip": [323,159],
+        "mouth": [364,339],
+        "seat": [332,716]
+      }
+    },
+    "walk": {
+      "source": "walk_1.png", "size": [756,1344],
+      "confidence": {"head": 1, "torso": 0.84, "shoulders": 0.64, "eyes": 0.45},
+      "points": {
+        "skullTop": [397,149],
+        "chin": [426,395],
+        "eyeL": [378,321.5],
+        "eyeR": [458,320.5],
+        "neck": [401,406],
+        "shoulderL": [321,451],
+        "shoulderR": [494,444],
+        "pelvis": [396,683],
+        "soleL": [260,1227],
+        "soleR": [526,1244],
+        "grip": [411,172],
+        "mouth": [423,366],
+        "seat": [393,757]
+      }
+    },
+    "drag": {
+      "source": "drag.png", "size": [756,1344],
+      "confidence": {"head": 1, "torso": 1, "shoulders": 0.8, "eyes": 1},
+      "points": {
+        "skullTop": [355,143],
+        "chin": [386,389],
+        "eyeL": [335.5,330.5],
+        "eyeR": [413.5,306.5],
+        "neck": [381,408],
+        "shoulderL": [267,443],
+        "shoulderR": [466,417],
+        "pelvis": [353,683],
+        "soleL": [340,1242],
+        "soleR": [446,1136],
+        "grip": [339,167],
+        "mouth": [381,361],
+        "seat": [349,752]
+      }
+    },
+    "feed_open": {
+      "source": "feed_open.png", "size": [756,1344],
+      "confidence": {"head": 1, "torso": 0.88, "shoulders": 0.78, "eyes": 1},
+      "points": {
+        "skullTop": [355,143],
+        "chin": [386,389],
+        "eyeL": [335.5,331],
+        "eyeR": [413.5,306.5],
+        "neck": [381,408],
+        "shoulderL": [267,443],
+        "shoulderR": [465,418],
+        "pelvis": [353,683],
+        "soleL": [341,1243],
+        "soleR": [446,1136],
+        "grip": [339,167],
+        "mouth": [382,357],
+        "seat": [349,752]
+      }
+    },
+    "eating": {
+      "source": "eating.png", "size": [756,1344],
+      "confidence": {"head": 1, "torso": 0.83, "shoulders": 0.75, "eyes": 0},
+      "points": {
+        "skullTop": [355,143],
+        "chin": [386,389],
+        "eyeL": [324.5,328],
+        "eyeR": [415.5,296],
+        "neck": [381,408],
+        "shoulderL": [267,444],
+        "shoulderR": [467,417],
+        "pelvis": [353,683],
+        "soleL": [341,1243],
+        "soleR": [448,1228],
+        "grip": [339,167],
+        "mouth": [379,353],
+        "seat": [349,752]
+      }
+    },
+    "spit_proud": {
+      "source": "spit_proud.png", "size": [756,1344],
+      "confidence": {"head": 1, "torso": 0.94, "shoulders": 0.8, "eyes": 1},
+      "points": {
+        "skullTop": [355,143],
+        "chin": [386,389],
+        "eyeL": [335.5,331],
+        "eyeR": [413.5,306],
+        "neck": [381,408],
+        "shoulderL": [267,443],
+        "shoulderR": [466,418],
+        "pelvis": [353,683],
+        "soleL": [341,1243],
+        "soleR": [509,1237],
+        "grip": [339,167],
+        "mouth": [383,358],
+        "seat": [349,752]
+      }
+    }
+  }
+}

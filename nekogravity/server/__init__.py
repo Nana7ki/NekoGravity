@@ -1,1 +1,0 @@
-"""Authenticated loopback control plane."""

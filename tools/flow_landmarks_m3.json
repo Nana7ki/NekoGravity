@@ -1,0 +1,144 @@
+{
+  "units": "PNG pixels from top left, L/R as viewed. Calibrated against idle REF_HEIGHT=512 so every M3 clip shares the exact physical body scale with M2 idle/walk/drag.",
+  "bones": {
+    "head": ["skullTop", "chin", 4],
+    "torso": ["neck", "pelvis", 3],
+    "shoulders": ["shoulderL", "shoulderR", 2],
+    "eyes": ["eyeL", "eyeR", 1]
+  },
+  "poses": {
+    "idle": {
+      "source": "idle.png", "size": [720, 1280],
+      "confidence": {"head": 1, "torso": 1, "shoulders": 0.88, "eyes": 1},
+      "points": {
+        "skullTop": [339, 136], "chin": [368, 370],
+        "eyeL": [318.5, 313.5], "eyeR": [393.5, 291.5],
+        "neck": [363, 389], "shoulderL": [254, 422], "shoulderR": [443, 397],
+        "pelvis": [336, 650], "soleL": [324, 1183], "soleR": [425, 1081],
+        "grip": [323, 159], "mouth": [364, 339], "seat": [332, 716]
+      }
+    },
+    "feed_open": {
+      "source": "feed_open.png", "size": [756, 1344],
+      "confidence": {"head": 1, "torso": 0.88, "shoulders": 0.78, "eyes": 1},
+      "points": {
+        "skullTop": [355, 143], "chin": [386, 389],
+        "eyeL": [335.5, 331], "eyeR": [413.5, 306.5],
+        "neck": [381, 408], "shoulderL": [267, 443], "shoulderR": [465, 418],
+        "pelvis": [353, 683], "soleL": [341, 1243], "soleR": [446, 1136],
+        "grip": [339, 167], "mouth": [382, 357], "seat": [349, 752]
+      }
+    },
+    "eating": {
+      "source": "eating.png", "size": [756, 1344],
+      "confidence": {"head": 1, "torso": 0.83, "shoulders": 0.75, "eyes": 0},
+      "points": {
+        "skullTop": [355, 143], "chin": [386, 389],
+        "eyeL": [324.5, 328], "eyeR": [415.5, 296],
+        "neck": [381, 408], "shoulderL": [267, 444], "shoulderR": [467, 417],
+        "pelvis": [353, 683], "soleL": [341, 1243], "soleR": [448, 1228],
+        "grip": [339, 167], "mouth": [379, 353], "seat": [349, 752]
+      }
+    },
+    "spit_proud": {
+      "source": "spit_proud.png", "size": [756, 1344],
+      "confidence": {"head": 1, "torso": 0.94, "shoulders": 0.8, "eyes": 1},
+      "points": {
+        "skullTop": [355, 143], "chin": [386, 389],
+        "eyeL": [335.5, 331], "eyeR": [413.5, 306],
+        "neck": [381, 408], "shoulderL": [267, 443], "shoulderR": [466, 418],
+        "pelvis": [353, 683], "soleL": [341, 1243], "soleR": [509, 1237],
+        "grip": [339, 167], "mouth": [383, 358], "seat": [349, 752]
+      }
+    },
+    "petting": {
+      "source": "petting.png", "size": [756, 1344],
+      "confidence": {"head": 1, "torso": 0.9, "shoulders": 0.75, "eyes": 0},
+      "points": {
+        "skullTop": [355, 143], "chin": [386, 389],
+        "eyeL": [328, 326], "eyeR": [416, 304],
+        "neck": [381, 408], "shoulderL": [267, 443], "shoulderR": [466, 418],
+        "pelvis": [353, 683], "soleL": [341, 1243], "soleR": [448, 1136],
+        "grip": [339, 167], "mouth": [382, 355], "seat": [349, 752]
+      }
+    },
+    "happy": {
+      "source": "happy.png", "size": [864, 1152],
+      "confidence": {"head": 1, "torso": 0.9, "shoulders": 0.7, "eyes": 0.85},
+      "points": {
+        "skullTop": [434, 150], "chin": [448, 358],
+        "eyeL": [408, 294], "eyeR": [482, 286],
+        "neck": [446, 376], "shoulderL": [352, 410], "shoulderR": [530, 402],
+        "pelvis": [428, 608], "soleL": [410, 1084], "soleR": [564, 838],
+        "grip": [428, 168], "mouth": [447, 330], "seat": [428, 668]
+      }
+    },
+    "sit_ledge": {
+      "source": "sit_ledge.png", "size": [864, 1152],
+      "anchor": "seat",
+      "confidence": {"head": 1, "torso": 0.9, "shoulders": 0.8, "eyes": 0.9},
+      "points": {
+        "skullTop": [468, 128], "chin": [474, 344],
+        "eyeL": [430, 276], "eyeR": [512, 270],
+        "neck": [472, 364], "shoulderL": [380, 402], "shoulderR": [562, 398],
+        "pelvis": [466, 604], "soleL": [260, 1086], "soleR": [450, 1075],
+        "grip": [468, 148], "mouth": [474, 316], "seat": [462, 682]
+      }
+    },
+    "sleeping": {
+      "source": "sleeping.png", "size": [1024, 1024],
+      "confidence": {"head": 1, "torso": 0.5, "shoulders": 0.2, "eyes": 0},
+      "points": {
+        "skullTop": [552, 198], "chin": [592, 428],
+        "eyeL": [540, 358], "eyeR": [622, 332],
+        "neck": [598, 448], "shoulderL": [518, 496], "shoulderR": [678, 472],
+        "pelvis": [606, 708], "soleL": [370, 916], "soleR": [420, 938],
+        "grip": [550, 218], "mouth": [586, 398], "seat": [600, 770]
+      }
+    },
+    "working": {
+      "source": "working.png", "size": [756, 1344],
+      "confidence": {"head": 1, "torso": 0.9, "shoulders": 0.78, "eyes": 1},
+      "points": {
+        "skullTop": [355, 143], "chin": [386, 389],
+        "eyeL": [335.5, 331], "eyeR": [413.5, 306.5],
+        "neck": [381, 408], "shoulderL": [267, 443], "shoulderR": [466, 418],
+        "pelvis": [353, 683], "soleL": [341, 1243], "soleR": [448, 1136],
+        "grip": [339, 167], "mouth": [382, 358], "seat": [349, 752]
+      }
+    },
+    "annoyed": {
+      "source": "annoyed.png", "size": [756, 1344],
+      "confidence": {"head": 1, "torso": 0.92, "shoulders": 0.8, "eyes": 1},
+      "points": {
+        "skullTop": [355, 143], "chin": [386, 389],
+        "eyeL": [335.5, 331], "eyeR": [413.5, 306.5],
+        "neck": [381, 408], "shoulderL": [267, 443], "shoulderR": [466, 418],
+        "pelvis": [353, 683], "soleL": [310, 1243], "soleR": [448, 1243],
+        "grip": [339, 167], "mouth": [380, 360], "seat": [349, 752]
+      }
+    },
+    "curious_peek": {
+      "source": "curious_peek.png", "size": [756, 1344],
+      "confidence": {"head": 1, "torso": 0.92, "shoulders": 0.8, "eyes": 1},
+      "points": {
+        "skullTop": [355, 143], "chin": [386, 389],
+        "eyeL": [335.5, 331], "eyeR": [413.5, 306.5],
+        "neck": [381, 408], "shoulderL": [267, 443], "shoulderR": [466, 418],
+        "pelvis": [353, 683], "soleL": [341, 1243], "soleR": [478, 1236],
+        "grip": [339, 167], "mouth": [382, 357], "seat": [349, 752]
+      }
+    },
+    "dizzy": {
+      "source": "dizzy.png", "size": [756, 1344],
+      "confidence": {"head": 1, "torso": 0.9, "shoulders": 0.78, "eyes": 0.9},
+      "points": {
+        "skullTop": [355, 143], "chin": [386, 389],
+        "eyeL": [335.5, 331], "eyeR": [413.5, 306.5],
+        "neck": [381, 408], "shoulderL": [267, 443], "shoulderR": [466, 418],
+        "pelvis": [353, 683], "soleL": [341, 1243], "soleR": [448, 1136],
+        "grip": [339, 167], "mouth": [382, 358], "seat": [349, 752]
+      }
+    }
+  }
+}

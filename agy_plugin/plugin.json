@@ -1,7 +1,0 @@
-{
-  "name": "nekogravity",
-  "version": "1.0.0",
-  "description": "NekoGravity 本地桌面伙伴与工作分区记忆",
-  "hooks": "./hooks.json",
-  "sidecars": ["./sidecars/nekogravity_bridge/sidecar.json"]
-}

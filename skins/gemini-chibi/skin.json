@@ -1,0 +1,34 @@
+{
+  "id": "gemini-chibi",
+  "name": "Gemini Chibi",
+  "displayName": "双子星喵",
+  "version": "2.0.0-stage.1",
+  "schemaVersion": 2,
+  "renderer": "webgl2",
+  "fallback": "canvas2d",
+  "rig": "art/rig.json",
+  "art": "art/",
+  "video": { "directory": "art_webm/", "extension": ".webm", "fps": 24, "alpha": true },
+  "height": 640,
+  "fps": 60,
+  "defaultPose": "idle",
+  "poses": [
+    "idle", "idle_relaxed", "happy", "petting", "annoyed", "coaxed",
+    "shy", "surprised", "working", "thinking", "error_sweat", "sleepy_yawn",
+    "sleeping", "walk_a", "walk_b", "sit_ledge", "drag", "dizzy",
+    "curious_peek", "feed_open", "eating", "spit_proud", "edge_left_peek", "quota_sad"
+  ],
+  "license": "CC-BY-NC-SA-4.0",
+  "artLicense": {
+    "name": "CC BY-NC-SA 4.0",
+    "url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "attribution": [
+      { "name": "ZipZipPipe", "pixiv": "https://www.pixiv.net/users/18604994", "bilibili": "https://space.bilibili.com/4168597" },
+      { "name": "lmy414/ai-chan-sheets", "url": "https://github.com/lmy414/ai-chan-sheets" },
+      { "name": "shuaizenge/ai-girls", "url": "https://github.com/shuaizenge/ai-girls" }
+    ],
+    "changes": "Background removal, cropping, resampling, eyelid inpainting, independent tail layers and deformation landmarks."
+  },
+  "codeLicense": "MIT",
+  "licenseNote": "MIT applies to NekoGravity code only. Artwork and adaptations are credited separately under CC BY-NC-SA 4.0."
+}

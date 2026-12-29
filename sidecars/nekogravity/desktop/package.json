@@ -1,0 +1,8 @@
+{
+  "name": "nekogravity-desktop",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "main": "main.mjs",
+  "dependencies": { "electron": "45.8.2" }
+}

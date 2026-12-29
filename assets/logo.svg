@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="NekoGravity Logo">
+  <defs>
+    <linearGradient id="bg" x1="24" y1="24" x2="232" y2="232" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22194D"/>
+      <stop offset="52%" stop-color="#36277A"/>
+      <stop offset="100%" stop-color="#192149"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="28" y1="28" x2="228" y2="228" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#83E1ED"/>
+      <stop offset="50%" stop-color="#9A7BFF"/>
+      <stop offset="100%" stop-color="#F7C95C"/>
+    </linearGradient>
+    <linearGradient id="cat" x1="68" y1="64" x2="188" y2="200" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#89B4FF"/>
+      <stop offset="50%" stop-color="#8367FF"/>
+      <stop offset="100%" stop-color="#B96CFF"/>
+    </linearGradient>
+    <linearGradient id="star" x1="158" y1="54" x2="204" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#BDF6FF"/>
+      <stop offset="55%" stop-color="#7FD7FF"/>
+      <stop offset="100%" stop-color="#B78BFF"/>
+    </linearGradient>
+    <radialGradient id="eyeL" cx="45%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#FF9AD5"/>
+      <stop offset="65%" stop-color="#E4388F"/>
+      <stop offset="100%" stop-color="#7E134E"/>
+    </radialGradient>
+    <radialGradient id="eyeR" cx="45%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#FFF2A6"/>
+      <stop offset="65%" stop-color="#F5A623"/>
+      <stop offset="100%" stop-color="#9C5606"/>
+    </radialGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Rounded square badge with ~10% transparent outer margin -->
+  <rect x="24" y="24" width="208" height="208" rx="52" fill="url(#bg)"/>
+  <rect x="26.5" y="26.5" width="203" height="203" rx="49.5" fill="none" stroke="url(#ring)" stroke-width="4.5" stroke-opacity="0.88"/>
+
+  <!-- Subtle starry orbit arc -->
+  <path d="M52 162 C68 202, 188 206, 206 156" fill="none" stroke="#83E1ED" stroke-width="2.5" stroke-linecap="round" stroke-opacity="0.45"/>
+
+  <!-- Cat head silhouette with twin ears -->
+  <path d="M74 116 L64 68 C63 63, 69 59, 74 62 L106 84 C116 80, 140 80, 150 84 L182 62 C187 59, 193 63, 192 68 L182 116 C191 129, 194 146, 188 164 C180 189, 156 202, 128 202 C100 202, 76 189, 68 164 C62 146, 65 129, 74 116 Z"
+        fill="url(#cat)" stroke="#EBF4FF" stroke-width="4" stroke-linejoin="round"/>
+
+  <!-- Inner ear highlights -->
+  <path d="M78 103 L73 75 L96 90 Z" fill="#FFD3EC" fill-opacity="0.82"/>
+  <path d="M178 103 L183 75 L160 90 Z" fill="#FFD3EC" fill-opacity="0.82"/>
+
+  <!-- Soft face highlight -->
+  <ellipse cx="128" cy="148" rx="48" ry="40" fill="#1D1645" fill-opacity="0.52"/>
+
+  <!-- Signature heterochromia eyes (left rose-pink, right amber-gold) -->
+  <circle cx="105" cy="144" r="13.5" fill="url(#eyeL)" stroke="#FFFFFF" stroke-width="2.5"/>
+  <circle cx="101.5" cy="140" r="4" fill="#FFFFFF"/>
+  <circle cx="109.5" cy="148.5" r="2" fill="#FFE6F4"/>
+
+  <circle cx="151" cy="144" r="13.5" fill="url(#eyeR)" stroke="#FFFFFF" stroke-width="2.5"/>
+  <circle cx="147.5" cy="140" r="4" fill="#FFFFFF"/>
+  <circle cx="155.5" cy="148.5" r="2" fill="#FFF8D2"/>
+
+  <!-- Gentle cat smile -->
+  <path d="M119 164 Q123.5 170 128 165 Q132.5 170 137 164" fill="none" stroke="#F4F6FF" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Twin Gemini 4-point star hairpin -->
+  <g filter="url(#glow)">
+    <path d="M180 54 Q183 74 203 77 Q183 80 180 100 Q177 80 157 77 Q177 74 180 54 Z" fill="url(#star)" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M62 178 Q64 188 74 190 Q64 192 62 202 Q60 192 50 190 Q60 188 62 178 Z" fill="#F7D56B"/>
+    <circle cx="196" cy="176" r="3.5" fill="#83E1ED"/>
+  </g>
+</svg>

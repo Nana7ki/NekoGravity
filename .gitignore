@@ -12,6 +12,8 @@ dist/
 build/
 *.egg-info/
 out/
+node_modules/
+package-lock.json
 !docs/screenshots/
 !docs/screenshots/**
 .env*

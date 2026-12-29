@@ -1,0 +1,15 @@
+{
+  "name": "nekogravity",
+  "displayName": "NekoGravity · 星米",
+  "version": "2.0.0",
+  "description": "内嵌在 AGY 侧边栏的星米伙伴，与你的 AGY 共享实时上下文，支持聊天、背包收纳与一键全桌面桌宠。",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "帮我打开星米侧边栏，我想看看她在忙什么。",
+    "帮我整理最近的工作记忆，列出还没确认的事，先别改记录。",
+    "摸摸星米的头，让她做个开心的动作吧。"
+  ],
+  "hooks": "./hooks.json",
+  "mcpServers": "./mcp_config.json",
+  "sidecars": ["./sidecars/nekogravity/sidecar.json"]
+}

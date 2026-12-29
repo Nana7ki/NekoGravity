@@ -1,0 +1,105 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { openMemory, MemoryCorruptError } from '../../lib/memory_db.mjs';
+import { sha256 } from '../../lib/common.mjs';
+import { sandbox } from './helpers.mjs';
+
+test('durable pragmas, physical separation, FTS5 and SQL partition checks',async t=>{
+  const m=await openMemory(sandbox(t));
+  t.after(()=>m.close());
+  for (const [p,want] of Object.entries({journal_mode:'wal',synchronous:2,foreign_keys:1,busy_timeout:5000}))
+    assert.equal(Object.values(m.db.prepare('PRAGMA '+p).get())[0],want);
+  for (const p of ['work','chat']) {
+    m.append(p,'不同的'+p);
+    m.mood(p,'happy');
+    m.db.prepare(`INSERT INTO ${p}_watermarks VALUES(?,?,?)`).run('x',p,1);
+    for (const suffix of ['memories','personas','watermarks','moods']) {
+      assert.throws(()=>m.db.exec(`UPDATE ${p}_${suffix} SET partition='${p==='chat'?'work':'chat'}'`),/CHECK/);
+    }
+    if (m.fts) assert.equal(m.db.prepare(`SELECT partition FROM ${p}_fts WHERE ${p}_fts MATCH ?`).get(p).partition,p);
+    assert.equal(m.timeline(p).length,1);
+  }
+  assert.throws(()=>m.search('chat; DROP TABLE work_memories',''));
+  m.setPersona('work','matcha','工作专用');
+  assert.equal(m.persona('chat').id,'xingmi');
+  assert.throws(()=>m.setPersona('work','unknown'));
+  assert.equal(m.persona('work').description,'工作专用');
+});
+test('rank exact CJK, short terms, English and tags above recency with and without FTS',async t=>{
+  const m=await openMemory(sandbox(t));
+  t.after(()=>m.close());
+  const first=m.append('work','星米的项目叫 Aurora',['皮肤']);
+  m.append('chat','星米的私事');
+  for (let i=0;i<45;i++) m.append('work','星空与大米 '+i);
+  for (const fts of [m.fts,false]) {
+    m.fts=fts;
+    for (const q of ['星米','项目','皮肤','AURORA','项']) assert.equal(m.search('work',q,1)[0].id,first.id);
+    assert.deepEqual(m.search('chat','Aurora'),[]);
+    assert.equal(m.search('work','星米')[0].partition,'work');
+  }
+});
+test('correction chain, rejected double edits, redaction and reopening',async t=>{
+  const dir=sandbox(t);
+  let m=await openMemory(dir);
+  const a=m.append('work','old fact',['password=hidden_tag']);
+  const b=m.correct('work',a.id,'new token=hidden_text');
+  assert.throws(()=>m.correct('work',a.id,'lost'));
+  assert.throws(()=>m.correct('chat',b.id,'leak'));
+  m.close();
+  m=await openMemory(dir);
+  t.after(()=>m.close());
+  assert.equal(m.status('work').count,1);
+  assert.equal(m.timeline('work')[0].supersedes_id,a.id);
+  assert.equal(m.timeline('work')[1].status,'superseded');
+  assert.equal(m.search('work','old').length,0);
+  assert.doesNotMatch(JSON.stringify(m.timeline('work')),/hidden_/);
+});
+test('upgrade snapshots preserve prior version, manual backup SHA and downgrade refusal',async t=>{
+  const dir=sandbox(t);
+  const old=await openMemory(dir,{targetVersion:1});
+  old.append('work','升级前');
+  old.close();
+  const m=await openMemory(dir);
+  assert.equal(m.search('work','升级前').length,1);
+  const manual=await m.backup();
+  m.close();
+  const manifests=fs.readdirSync(m.snapshots).filter(n=>n.endsWith('.json'));
+  assert.equal(manifests.length,2);
+  assert.equal(fs.readdirSync(m.snapshots).length,4);
+  for (const name of manifests) {
+    const info=JSON.parse(fs.readFileSync(path.join(m.snapshots,name)));
+    assert.equal(info.version,info.id===manual.id ? 2 : 1);
+    const file=path.join(m.snapshots,info.id+'.sqlite3');
+    assert.equal(sha256(fs.readFileSync(file)),info.sha256);
+    const snap=new DatabaseSync(file,{readOnly:true});
+    assert.equal(snap.prepare('SELECT text FROM work_memories').get().text,'升级前');
+    snap.close();
+  }
+  await assert.rejects(openMemory(dir,{targetVersion:1}),MemoryCorruptError);
+});
+test('missing main with WAL, SHM or snapshots never reinitializes',async t=>{
+  for (const name of ['memory.sqlite3-wal','memory.sqlite3-shm','snapshots/old.json']) {
+    const d=sandbox(t),file=path.join(d,name);
+    fs.mkdirSync(path.dirname(file),{recursive:true});
+    fs.writeFileSync(file,'evidence');
+    await assert.rejects(openMemory(d),MemoryCorruptError);
+    assert.equal(fs.readFileSync(file,'utf8'),'evidence');
+    assert.ok(!fs.existsSync(path.join(d,'memory.sqlite3')));
+  }
+});
+test('bad header, broken migrations, future versions, foreign key violations and missing tables stop startup',async t=>{
+  for (const sql of ['DELETE FROM schema_migrations WHERE version=1','PRAGMA user_version=99','DROP TABLE work_moods',
+    'PRAGMA foreign_keys=OFF; UPDATE work_memories SET supersedes_id=12345',null]) {
+    const dir=sandbox(t),m=await openMemory(dir);
+    m.append('work','one');
+    if (sql) m.db.exec(sql);
+    m.close();
+    if (!sql) fs.writeFileSync(m.file,'not a database'.repeat(12));
+    const bytes=fs.readFileSync(m.file);
+    await assert.rejects(openMemory(dir),MemoryCorruptError);
+    assert.deepEqual(fs.readFileSync(m.file),bytes);
+  }
+});

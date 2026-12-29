@@ -1,0 +1,1453 @@
+{
+  "annoyed": {
+    "size": [
+      388,
+      640
+    ],
+    "eyes": [
+      [
+        160.0,
+        128.0
+      ],
+      [
+        204.5,
+        117.0
+      ]
+    ],
+    "eyeSource": "color",
+    "edgeInset": 0,
+    "ahoge": [
+      169,
+      0
+    ],
+    "earL": [
+      89,
+      50
+    ],
+    "earR": [
+      248,
+      11
+    ],
+    "neckY": 168,
+    "waistY": 284,
+    "skirtRange": [
+      284,
+      393
+    ],
+    "legRange": [
+      393,
+      640
+    ],
+    "tail": null,
+    "blink": [
+      126,
+      82,
+      113,
+      74
+    ],
+    "tailRect": null,
+    "noTail": true,
+    "noBlink": false,
+    "edge": null
+  },
+  "coaxed": {
+    "size": [
+      390,
+      640
+    ],
+    "eyes": [
+      [
+        161.0,
+        131.0
+      ],
+      [
+        205.0,
+        115.0
+      ]
+    ],
+    "eyeSource": "color",
+    "edgeInset": 0,
+    "ahoge": [
+      163,
+      1
+    ],
+    "earL": [
+      90,
+      38
+    ],
+    "earR": [
+      234,
+      0
+    ],
+    "neckY": 164,
+    "waistY": 281,
+    "skirtRange": [
+      281,
+      367
+    ],
+    "legRange": [
+      367,
+      640
+    ],
+    "tail": [
+      [
+        130,
+        456
+      ],
+      [
+        80,
+        481
+      ],
+      [
+        103,
+        553
+      ]
+    ],
+    "blink": [
+      126,
+      79,
+      114,
+      81
+    ],
+    "tailRect": [
+      49,
+      433,
+      85,
+      124
+    ],
+    "noTail": false,
+    "noBlink": false,
+    "edge": null
+  },
+  "curious_peek": {
+    "size": [
+      390,
+      640
+    ],
+    "eyes": [
+      [
+        161.5,
+        129.5
+      ],
+      [
+        205.5,
+        115.5
+      ]
+    ],
+    "eyeSource": "color",
+    "edgeInset": 0,
+    "ahoge": [
+      163,
+      1
+    ],
+    "earL": [
+      90,
+      38
+    ],
+    "earR": [
+      231,
+      1
+    ],
+    "neckY": 164,
+    "waistY": 281,
+    "skirtRange": [
+      281,
+      353
+    ],
+    "legRange": [
+      353,
+      640
+    ],
+    "tail": null,
+    "blink": [
+      127,
+      80,
+      113,
+      78
+    ],
+    "tailRect": null,
+    "noTail": true,
+    "noBlink": false,
+    "edge": null
+  },
+  "dizzy": {
+    "size": [
+      393,
+      640
+    ],
+    "eyes": [
+      [
+        163.0,
+        128.5
+      ],
+      [
+        207.5,
+        113.5
+      ]
+    ],
+    "eyeSource": "color",
+    "edgeInset": 0,
+    "ahoge": [
+      166,
+      1
+    ],
+    "earL": [
+      93,
+      38
+    ],
+    "earR": [
+      237,
+      0
+    ],
+    "neckY": 164,
+    "waistY": 281,
+    "skirtRange": [
+      281,
+      359
+    ],
+    "legRange": [
+      359,
+      640
+    ],
+    "tail": [
+      [
+        133,
+        456
+      ],
+      [
+        83,
+        481
+      ],
+      [
+        95,
+        549
+      ]
+    ],
+    "blink": null,
+    "tailRect": [
+      51,
+      433,
+      86,
+      124
+    ],
+    "noTail": false,
+    "noBlink": true,
+    "edge": null
+  },
+  "drag": {
+    "size": [
+      402,
+      640
+    ],
+    "eyes": [
+      [
+        173.5,
+        129.0
+      ],
+      [
+        217.0,
+        115.5
+      ]
+    ],
+    "eyeSource": "color",
+    "edgeInset": 0,
+    "ahoge": [
+      179,
+      0
+    ],
+    "earL": [
+      102,
+      37
+    ],
+    "earR": [
+      246,
+      0
+    ],
+    "neckY": 164,
+    "waistY": 281,
+    "skirtRange": [
+      281,
+      356
+    ],
+    "legRange": [
+      356,
+      640
+    ],
+    "tail": [
+      [
+        142,
+        456
+      ],
+      [
+        92,
+        481
+      ],
+      [
+        104,
+        549
+      ]
+    ],
+    "blink": [
+      139,
+      80,
+      112,
+      77
+    ],
+    "tailRect": [
+      60,
+      433,
+      86,
+      124
+    ],
+    "noTail": false,
+    "noBlink": false,
+    "edge": null
+  },
+  "eating": {
+    "size": [
+      390,
+      640
+    ],
+    "eyes": [
+      [
+        155.5,
+        127.5
+      ],
+      [
+        206.5,
+        110.0
+      ]
+    ],
+    "eyeSource": "lashes",
+    "edgeInset": 0,
+    "ahoge": [
+      162,
+      1
+    ],
+    "earL": [
+      91,
+      37
+    ],
+    "earR": [
+      232,
+      0
+    ],
+    "neckY": 168,
+    "waistY": 284,
+    "skirtRange": [
+      284,
+      363
+    ],
+    "legRange": [
+      363,
+      640
+    ],
+    "tail": null,
+    "blink": null,
+    "tailRect": null,
+    "noTail": true,
+    "noBlink": true,
+    "edge": null
+  },
+  "edge_left_peek": {
+    "size": [
+      379,
+      640
+    ],
+    "eyes": [
+      [
+        124.0,
+        220.5
+      ],
+      [
+        204.0,
+        254.0
+      ]
+    ],
+    "eyeSource": "color",
+    "edgeInset": 14,
+    "ahoge": [
+      229,
+      28
+    ],
+    "earL": [
+      103,
+      0
+    ],
+    "earR": [
+      346,
+      86
+    ],
+    "neckY": 314,
+    "waistY": 457,
+    "skirtRange": [
+      457,
+      581
+    ],
+    "legRange": [
+      581,
+      640
+    ],
+    "tail": null,
+    "blink": [
+      59,
+      154,
+      210,
+      153
+    ],
+    "tailRect": null,
+    "noTail": true,
+    "noBlink": false,
+    "edge": "left"
+  },
+  "error_sweat": {
+    "size": [
+      396,
+      640
+    ],
+    "eyes": [
+      [
+        170.5,
+        136.0
+      ],
+      [
+        213.5,
+        122.5
+      ]
+    ],
+    "eyeSource": "color",
+    "edgeInset": 0,
+    "ahoge": [
+      176,
+      9
+    ],
+    "earL": [
+      107,
+      34
+    ],
+    "earR": [
+      232,
+      0
+    ],
+    "neckY": 170,
+    "waistY": 285,
+    "skirtRange": [
+      285,
+      363
+    ],
+    "legRange": [
+      363,
+      640
+    ],
+    "tail": null,
+    "blink": [
+      137,
+      88,
+      110,
+      76
+    ],
+    "tailRect": null,
+    "noTail": true,
+    "noBlink": false,
+    "edge": null
+  },
+  "feed_open": {
+    "size": [
+      402,
+      640
+    ],
+    "eyes": [
+      [
+        173.5,
+        129.0
+      ],
+      [
+        217.0,
+        115.5
+      ]
+    ],
+    "eyeSource": "color",
+    "edgeInset": 0,
+    "ahoge": [
+      174,
+      1
+    ],
+    "earL": [
+      103,
+      37
+    ],
+    "earR": [
+      246,
+      0
+    ],
+    "neckY": 164,
+    "waistY": 281,
+    "skirtRange": [
+      281,
+      356
+    ],
+    "legRange": [
+      356,
+      640
+    ],
+    "tail": null,
+    "blink": [
+      139,
+      80,
+      112,
+      77
+    ],
+    "tailRect": null,
+    "noTail": true,
+    "noBlink": false,
+    "edge": null
+  },
+  "happy": {
+    "size": [
+      463,
+      640
+    ],
+    "eyes": [
+      [
+        202.0,
+        129.5
+      ],
+      [
+        249.5,
+        125.0
+      ]
+    ],
+    "eyeSource": "color",
+    "edgeInset": 0,
+    "ahoge": [
+      218,
+      0
+    ],
+    "earL": [
+      140,
+      28
+    ],
+    "earR": [
+      294,
+      9
+    ],
+    "neckY": 178,
+    "waistY": 291,
+    "skirtRange": [
+      291,
+      379
+    ],
+    "legRange": [
+      379,
+      640
+    ],
+    "tail": [
+      [
+        313,
+        394
+      ],
+      [
+        370,
+        388
+      ],
+      [
+        399,
+        308
+      ]
+    ],
+    "blink": [
+      166,
+      88,
+      119,
+      71
+    ],
+    "tailRect": [
+      297,
+      304,
+      128,
+      122
+    ],
+    "noTail": false,
+    "noBlink": false,
+    "edge": null
+  },
+  "idle": {
+    "size": [
+      402,
+      640
+    ],
+    "eyes": [
+      [
+        173.5,
+        128.0
+      ],
+      [
+        216.5,
+        115.0
+      ]
+    ],
+    "eyeSource": "color",
+    "edgeInset": 0,
+    "ahoge": [
+      178,
+      0
+    ],
+    "earL": [
+      102,
+      37
+    ],
+    "earR": [
+      246,
+      0
+    ],
+    "neckY": 164,
+    "waistY": 281,
+    "skirtRange": [
+      281,
+      355
+    ],
+    "legRange": [
+      355,
+      640
+    ],
+    "tail": [
+      [
+        142,
+        458
+      ],
+      [
+        92,
+        481
+      ],
+      [
+        104,
+        549
+      ]
+    ],
+    "blink": [
+      140,
+      80,
+      110,
+      76
+    ],
+    "tailRect": [
+      60,
+      433,
+      86,
+      124
+    ],
+    "noTail": false,
+    "noBlink": false,
+    "edge": null
+  },
+  "idle_relaxed": {
+    "size": [
+      363,
+      640
+    ],
+    "eyes": [
+      [
+        140.0,
+        130.0
+      ],
+      [
+        186.0,
+        121.0
+      ]
+    ],
+    "eyeSource": "color",
+    "edgeInset": 0,
+    "ahoge": [
+      153,
+      0
+    ],
+    "earL": [
+      78,
+      31
+    ],
+    "earR": [
+      223,
+      7
+    ],
+    "neckY": 172,
+    "waistY": 287,
+    "skirtRange": [
+      287,
+      397
+    ],
+    "legRange": [
+      397,
+      640
+    ],
+    "tail": [
+      [
+        279,
+        468
+      ],
+      [
+        322,
+        457
+      ],
+      [
+        329,
+        387
+      ]
+    ],
+    "blink": [
+      105,
+      85,
+      116,
+      74
+    ],
+    "tailRect": [
+      267,
+      384,
+      96,
+      118
+    ],
+    "noTail": false,
+    "noBlink": false,
+    "edge": null
+  },
+  "petting": {
+    "size": [
+      402,
+      640
+    ],
+    "eyes": [
+      [
+        167.0,
+        129.0
+      ],
+      [
+        218.5,
+        109.5
+      ]
+    ],
+    "eyeSource": "lashes",
+    "edgeInset": 0,
+    "ahoge": [
+      176,
+      0
+    ],
+    "earL": [
+      96,
+      49
+    ],
+    "earR": [
+      254,
+      8
+    ],
+    "neckY": 164,
+    "waistY": 281,
+    "skirtRange": [
+      281,
+      373
+    ],
+    "legRange": [
+      373,
+      640
+    ],
+    "tail": [
+      [
+        142,
+        456
+      ],
+      [
+        92,
+        481
+      ],
+      [
+        104,
+        549
+      ]
+    ],
+    "blink": null,
+    "tailRect": [
+      60,
+      433,
+      86,
+      124
+    ],
+    "noTail": false,
+    "noBlink": true,
+    "edge": null
+  },
+  "quota_sad": {
+    "size": [
+      354,
+      640
+    ],
+    "eyes": [
+      [
+        147.5,
+        121.0
+      ],
+      [
+        193.0,
+        117.0
+      ]
+    ],
+    "eyeSource": "color",
+    "edgeInset": 0,
+    "ahoge": [
+      165,
+      0
+    ],
+    "earL": [
+      117,
+      41
+    ],
+    "earR": [
+      213,
+      29
+    ],
+    "neckY": 167,
+    "waistY": 283,
+    "skirtRange": [
+      283,
+      390
+    ],
+    "legRange": [
+      390,
+      640
+    ],
+    "tail": null,
+    "blink": [
+      113,
+      82,
+      114,
+      67
+    ],
+    "tailRect": null,
+    "noTail": true,
+    "noBlink": false,
+    "edge": null
+  },
+  "shy": {
+    "size": [
+      375,
+      640
+    ],
+    "eyes": [
+      [
+        154.0,
+        134.5
+      ],
+      [
+        201.5,
+        128.0
+      ]
+    ],
+    "eyeSource": "color",
+    "edgeInset": 0,
+    "ahoge": [
+      166,
+      0
+    ],
+    "earL": [
+      87,
+      34
+    ],
+    "earR": [
+      242,
+      6
+    ],
+    "neckY": 177,
+    "waistY": 290,
+    "skirtRange": [
+      290,
+      384
+    ],
+    "legRange": [
+      384,
+      640
+    ],
+    "tail": [
+      [
+        130,
+        464
+      ],
+      [
+        80,
+        483
+      ],
+      [
+        91,
+        556
+      ]
+    ],
+    "blink": [
+      118,
+      91,
+      119,
+      73
+    ],
+    "tailRect": [
+      47,
+      438,
+      88,
+      122
+    ],
+    "noTail": false,
+    "noBlink": false,
+    "edge": null
+  },
+  "sit_ledge": {
+    "size": [
+      441,
+      640
+    ],
+    "eyes": [
+      [
+        192.0,
+        139.0
+      ],
+      [
+        242.0,
+        130.5
+      ]
+    ],
+    "eyeSource": "color",
+    "edgeInset": 0,
+    "ahoge": [
+      208,
+      0
+    ],
+    "earL": [
+      127,
+      30
+    ],
+    "earR": [
+      285,
+      7
+    ],
+    "neckY": 187,
+    "waistY": 318,
+    "skirtRange": [
+      318,
+      397
+    ],
+    "legRange": [
+      397,
+      640
+    ],
+    "tail": [
+      [
+        301,
+        412
+      ],
+      [
+        293,
+        486
+      ],
+      [
+        308,
+        552
+      ]
+    ],
+    "blink": [
+      154,
+      91,
+      126,
+      79
+    ],
+    "tailRect": [
+      264,
+      400,
+      79,
+      156
+    ],
+    "noTail": false,
+    "noBlink": false,
+    "edge": null
+  },
+  "sleeping": {
+    "size": [
+      323,
+      640
+    ],
+    "eyes": [
+      [
+        135.5,
+        412.4
+      ],
+      [
+        185.1,
+        390.2
+      ]
+    ],
+    "eyeSource": "manual",
+    "edgeInset": 0,
+    "ahoge": [
+      141,
+      281
+    ],
+    "earL": [
+      73,
+      318
+    ],
+    "earR": [
+      204,
+      275
+    ],
+    "neckY": 437,
+    "waistY": 496,
+    "skirtRange": [
+      496,
+      582
+    ],
+    "legRange": [
+      582,
+      640
+    ],
+    "tail": null,
+    "blink": null,
+    "tailRect": null,
+    "noTail": true,
+    "noBlink": true,
+    "edge": null
+  },
+  "sleepy_yawn": {
+    "size": [
+      402,
+      640
+    ],
+    "eyes": [
+      [
+        167.5,
+        129.0
+      ],
+      [
+        219.5,
+        112.0
+      ]
+    ],
+    "eyeSource": "lashes",
+    "edgeInset": 0,
+    "ahoge": [
+      176,
+      0
+    ],
+    "earL": [
+      92,
+      60
+    ],
+    "earR": [
+      259,
+      14
+    ],
+    "neckY": 173,
+    "waistY": 287,
+    "skirtRange": [
+      287,
+      378
+    ],
+    "legRange": [
+      378,
+      640
+    ],
+    "tail": [
+      [
+        142,
+        456
+      ],
+      [
+        92,
+        481
+      ],
+      [
+        104,
+        549
+      ]
+    ],
+    "blink": null,
+    "tailRect": [
+      60,
+      433,
+      86,
+      124
+    ],
+    "noTail": false,
+    "noBlink": true,
+    "edge": null
+  },
+  "spit_proud": {
+    "size": [
+      403,
+      640
+    ],
+    "eyes": [
+      [
+        174.5,
+        129.0
+      ],
+      [
+        218.0,
+        115.5
+      ]
+    ],
+    "eyeSource": "color",
+    "edgeInset": 0,
+    "ahoge": [
+      180,
+      0
+    ],
+    "earL": [
+      104,
+      37
+    ],
+    "earR": [
+      245,
+      0
+    ],
+    "neckY": 164,
+    "waistY": 281,
+    "skirtRange": [
+      281,
+      358
+    ],
+    "legRange": [
+      358,
+      640
+    ],
+    "tail": null,
+    "blink": [
+      140,
+      80,
+      112,
+      77
+    ],
+    "tailRect": null,
+    "noTail": true,
+    "noBlink": false,
+    "edge": null
+  },
+  "surprised": {
+    "size": [
+      397,
+      640
+    ],
+    "eyes": [
+      [
+        170.5,
+        136.0
+      ],
+      [
+        213.5,
+        121.0
+      ]
+    ],
+    "eyeSource": "color",
+    "edgeInset": 0,
+    "ahoge": [
+      172,
+      7
+    ],
+    "earL": [
+      105,
+      35
+    ],
+    "earR": [
+      233,
+      1
+    ],
+    "neckY": 173,
+    "waistY": 287,
+    "skirtRange": [
+      287,
+      367
+    ],
+    "legRange": [
+      367,
+      640
+    ],
+    "tail": [
+      [
+        139,
+        442
+      ],
+      [
+        80,
+        455
+      ],
+      [
+        97,
+        557
+      ]
+    ],
+    "blink": [
+      136,
+      86,
+      112,
+      78
+    ],
+    "tailRect": [
+      19,
+      405,
+      125,
+      156
+    ],
+    "noTail": false,
+    "noBlink": false,
+    "edge": null
+  },
+  "thinking": {
+    "size": [
+      365,
+      640
+    ],
+    "eyes": [
+      [
+        144.0,
+        141.5
+      ],
+      [
+        193.0,
+        131.0
+      ]
+    ],
+    "eyeSource": "color",
+    "edgeInset": 0,
+    "ahoge": [
+      155,
+      0
+    ],
+    "earL": [
+      79,
+      33
+    ],
+    "earR": [
+      236,
+      9
+    ],
+    "neckY": 187,
+    "waistY": 298,
+    "skirtRange": [
+      298,
+      394
+    ],
+    "legRange": [
+      394,
+      640
+    ],
+    "tail": null,
+    "blink": [
+      106,
+      92,
+      125,
+      81
+    ],
+    "tailRect": null,
+    "noTail": true,
+    "noBlink": false,
+    "edge": null
+  },
+  "walk_a": {
+    "size": [
+      398,
+      640
+    ],
+    "eyes": [
+      [
+        169.5,
+        128.5
+      ],
+      [
+        213.5,
+        115.5
+      ]
+    ],
+    "eyeSource": "color",
+    "edgeInset": 0,
+    "ahoge": [
+      176,
+      0
+    ],
+    "earL": [
+      99,
+      37
+    ],
+    "earR": [
+      240,
+      0
+    ],
+    "neckY": 164,
+    "waistY": 281,
+    "skirtRange": [
+      281,
+      361
+    ],
+    "legRange": [
+      361,
+      640
+    ],
+    "tail": [
+      [
+        149,
+        460
+      ],
+      [
+        94,
+        470
+      ],
+      [
+        93,
+        548
+      ]
+    ],
+    "blink": [
+      135,
+      80,
+      113,
+      77
+    ],
+    "tailRect": [
+      51,
+      432,
+      102,
+      121
+    ],
+    "noTail": false,
+    "noBlink": false,
+    "edge": null
+  },
+  "walk_b": {
+    "size": [
+      394,
+      640
+    ],
+    "eyes": [
+      [
+        160.5,
+        129.0
+      ],
+      [
+        204.5,
+        118.5
+      ]
+    ],
+    "eyeSource": "color",
+    "edgeInset": 0,
+    "ahoge": [
+      175,
+      0
+    ],
+    "earL": [
+      102,
+      30
+    ],
+    "earR": [
+      242,
+      5
+    ],
+    "neckY": 165,
+    "waistY": 281,
+    "skirtRange": [
+      281,
+      362
+    ],
+    "legRange": [
+      362,
+      640
+    ],
+    "tail": [
+      [
+        242,
+        410
+      ],
+      [
+        313,
+        440
+      ],
+      [
+        322,
+        528
+      ]
+    ],
+    "blink": [
+      127,
+      84,
+      111,
+      73
+    ],
+    "tailRect": [
+      224,
+      403,
+      147,
+      129
+    ],
+    "noTail": false,
+    "noBlink": false,
+    "edge": null
+  },
+  "working": {
+    "size": [
+      400,
+      640
+    ],
+    "eyes": [
+      [
+        171.5,
+        131.0
+      ],
+      [
+        215.0,
+        116.5
+      ]
+    ],
+    "eyeSource": "color",
+    "edgeInset": 0,
+    "ahoge": [
+      177,
+      0
+    ],
+    "earL": [
+      101,
+      37
+    ],
+    "earR": [
+      242,
+      0
+    ],
+    "neckY": 164,
+    "waistY": 281,
+    "skirtRange": [
+      281,
+      358
+    ],
+    "legRange": [
+      358,
+      640
+    ],
+    "tail": [
+      [
+        140,
+        456
+      ],
+      [
+        90,
+        481
+      ],
+      [
+        113,
+        553
+      ]
+    ],
+    "blink": [
+      137,
+      81,
+      112,
+      78
+    ],
+    "tailRect": [
+      59,
+      433,
+      85,
+      124
+    ],
+    "noTail": false,
+    "noBlink": false,
+    "edge": null
+  }
+}

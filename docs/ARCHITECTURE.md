@@ -1,128 +1,123 @@
-# NekoGravity 1.0.0 架构与运维
+# NekoGravity v2.0.0 架构
 
-[项目基线](../ANCHOR.md) · [使用指南](../README.md) · [皮肤规范](SKIN_SPEC.md)
+[安装与使用](../README.md#install) · [皮肤规范](SKIN_SPEC.md) · [许可与署名](../NOTICE.md)
 
-每个数据目录只有一个写入宿主。`writer.lock` 保护守护进程，`pet.lock` 保护托盘和桌宠。CLI、MCP 和桌宠经本机 HTTP 调用服务。单独运行 CLI 或 MCP 时，客户端可用 `daemon --owned --port 0` 创建临时宿主，标准输入关闭且未被桌宠或猫窝保留时退出。
+星米有两个 AGY 界面入口。**原生 Sidecar** 在辅助侧栏展示互动舞台，**MCP App** 让支持该协议的宿主从工具调用打开界面。两者通过同一套 Sidecar 服务访问记忆、背包和桌宠。全桌面悬浮由一个可选的 Electron 进程承载。
+
+## 五个组成部分
+
+| 部分 | 入口 | 职责 |
+| --- | --- | --- |
+| 插件清单 | [plugin.json](../plugin.json) | 声明插件标识、版本、Logo、三条建议提示词，以及 Hooks、MCP 和 Sidecar 配置入口。安装器只部署插件文件，不编辑 AGY 的 `config.json`。 |
+| 事件钩子 | [hooks.json](../hooks.json) 与 [hooks/](../hooks/) | 读取宿主传入的 JSON，报告任务活动、提供工作记忆摘要、提交待处理的记事票据。 |
+| MCP 服务与 App | [mcp_config.json](../mcp_config.json)、[mcp/server.mjs](../mcp/server.mjs)、[mcp/app.html](../mcp/app.html) | 通过标准输入输出收发 JSON-RPC，向宿主提供工具和 `ui://nekogravity/app.html` 资源。App 源码位于 `mcp/app_src/`，用 esbuild 构建。 |
+| 侧栏与桌面 | [sidecars/nekogravity/sidecar.json](../sidecars/nekogravity/sidecar.json)、[server.mjs](../sidecars/nekogravity/server.mjs)、[desktop/](../sidecars/nekogravity/desktop/) | 在辅助侧栏挂载 `/`，统一处理状态、请求与事件流。`panel/` 和 `desktop/` 共享 `renderer/`。桌面模式由 `lib/live_runtime.mjs` 管理。 |
+| 共享逻辑 | [lib/](../lib/) | AGY 通信与只读历史、对话上下文、SQLite、事实提炼、脱敏、文件账本、桌面文件监听和工具定义。 |
 
 ```mermaid
-sequenceDiagram
-    participant UI as 猫窝或桌宠
-    participant D as 本机服务
-    participant M as 当前分区
-    participant B as AGY 桥接
-    UI->>D: chat 或 interact
-    D->>B: ListConversations 探活
-    alt 宿主可用
-        D->>M: 取人格、心情与有界召回
-        D->>B: CreateConversation
-        B->>B: 轮询状态，读取完成的 JSON
-        B->>B: 请求清理内部会话
-        B-->>D: 结构化结果和通道记录
-        D->>M: 过滤引用与增量，批量提交
-        D-->>UI: 回复、动作、溯源摘要
-    else 探活失败
-        D-->>UI: 演示提示，记忆增量为空
-    end
+flowchart LR
+    H["AGY Hooks"] -->|活动信号| S["Sidecar 服务"]
+    H -->|Stop| T["记事票据"]
+    T --> S
+    P["侧栏面板"] <-->|宿主 SDK 与 SSE| S
+    A["MCP App"] <-->|宿主工具调用| M["MCP Server"]
+    M <-->|回环 HTTP| S
+    D["桌宠渲染进程"] <-->|受限 IPC| E["Electron 主进程"]
+    E <-->|回环 HTTP| S
+    S --> R["AGY 对话 RPC"]
+    S --> N["AGY 历史与规则 · 只读"]
+    S --> B["memory.sqlite3"]
+    S --> V["Vault 账本与副本"]
 ```
 
-## 1 · 原生桥接和角色协议
+## 从 AGY 开工到星米收工
 
-[桥接实现](../nekogravity/agy_bridge.py) 对应 AGY v2.43.1 已观测协议。[回环契约测试](../tests/test_agy_bridge_and_soul.py) 检查路径、字段与失败处理。宿主升级后应重新核对协议和日志格式。
+1. [hooks/input.mjs](../hooks/input.mjs) 解析输入，过滤可识别的私密、无痕、非工作和内部会话。异常或超时返回空对象，避免阻塞宿主。`SessionStart` 以只读方式提取最多 12 条有效工作记忆，序列化后的注入内容小于 1,500 字节。
+2. `PreInvocation` 和 `PreToolUse` 发出 `work`，`PostToolUse` 和 `PostInvocation` 续期。[activity.mjs](../hooks/activity.mjs) 从 `runtime.json` 读端口，向 `/api/pet/activity` 发送阶段、会话标识和工具名。单次活动信号有效 15 秒，`Stop` 发出 `idle` 清除它。
+3. 服务同时参考 AGY 本地索引的活跃会话和 RPC 返回的运行状态。三种信号有任意一种仍有效，就维持忙碌。原生面板通过 SSE 接收状态更新，并定时刷新。MCP App 在可见时每 8 秒轮询状态。
+4. [stop.mjs](../hooks/stop.mjs) 另写记事票据。常驻服务每秒尝试消费票据，将符合条件的事实增量写入 `work`。此步骤与任务状态更新独立。
 
-优先使用已注册且进程存活的 Sidecar，失效后尝试进程继承的 `ANTIGRAVITY_LS_ADDRESS` 和 `ANTIGRAVITY_CSRF_TOKEN`。仅允许带合法端口的 `127.0.0.1`、`localhost`、`[::1]`，可带 HTTP 或 HTTPS 方案。直连回环套接字，不跟随重定向，不走系统代理。请求使用 JSON POST、`Connect-Protocol-Version` 值 1 与 `X-Codeium-Csrf-Token` 请求头。仅接受 HTTP 200、至多 8 MiB 的对象响应，拒绝重复键、非有限数、错误对象及令牌回显。
+## 端口与回环安全契约
 
-| 方法 | 请求与约束 |
+| 通道 | 地址与访问限制 |
 | --- | --- |
-| `ListConversations` | `{"pageSize":50,"includeArchived":false}`。探活只判定结构，活动推断过滤内部和私有会话 |
-| `CreateConversation` | 顶层 `title` 以 `__nekogravity_` 开头，`tags` 含 `nekogravity-soul`，另有 `model` 与单个文本段组成的 `prompt` 数组。读取 `conversation.id` 或顶层 `id` |
-| `GetConversation` | 发送 `conversationId`，回包 ID 必须匹配。轮询 `state.runState`，接受 `RUN_STATE_RUNNING`、`RUN_STATE_CANCELLING`，等到 `RUN_STATE_IDLE` |
-| `DeleteConversation` | 默认在每次取得 ID 的尝试结束时向原端点提交 `conversationId`。未确认清理时附 `cleanup_failed` |
-| `UpdateConversation` | 仅在显式保留归档时发送 `conversationId` 和含 `archived`、`tags` 的 `annotations` |
-| `RetrieveUserQuotaSummary` | 发送空对象，读取 `response.groups[].buckets[]`，不可用时返回告警 |
+| AGY 原生页面 | 宿主通过 `ANTIGRAVITY_SIDECAR_WEB_PORT` 提供环境。服务使用宿主的 `sidecar_sdk` 挂载页面与 JSON API，面板通过 `window.sidecar.fetch` 调用。SDK 缺失时会报告并进入本机预览模式。 |
+| 插件自建 HTTP 服务 | 只绑定 `127.0.0.1`，默认请求端口 `0` 让系统分配。数据目录中的 `runtime.json` 仅保存 PID 与实际端口。`writer.lock` 上的 SQLite 独占事务限制同一数据目录的活动服务实例。 |
+| MCP | MCP 本身走 stdio，不占固定 TCP 端口。优先发现存活的 Sidecar，缺失时可按请求启动临时实例，开启桌宠时可启动常驻实例。原生模式下，MCP App 代理调用须匹配本地桥接令牌和路由白名单。 |
+| 状态推送 | 原生模式先请求 `/api/events-ticket`，再用一次性票据订阅 `/api/events`。票据有效 10 秒，绑定分区及桌面实例信息。独立预览允许按分区订阅。 |
+| AGY 对话 | [agy_rpc.mjs](../lib/agy_rpc.mjs) 仅接受带端口的 HTTP(S) 回环地址，允许 `127.0.0.1`、`localhost` 和 `[::1]`。端口范围 1–65535。`localhost` 归一化为 IPv4 回环。 |
+| 桌宠 | [desktop_launcher.mjs](../sidecars/nekogravity/lib/desktop_launcher.mjs) 启动本机 Electron，传入回环地址、独立的临时令牌和宿主 PID。主进程校验 IPC 来源、限定路由并代发请求。桌宠窗口启用沙箱和上下文隔离，关闭 Node 集成。 |
 
-前五个方法的前缀为 `/product.v1.ConversationService/`，额度方法的前缀为 `/exa.language_server_pb.LanguageServerService/`。
+**请求校验。** 自建服务检查 `Host` 及端口，若提供 `Origin` 或 `Sec-Fetch-Site` 则校验来源。JSON 请求限制大小并拒绝重复键。原生 SDK 已挂载时，额外的回环服务只开放桥接所需接口与资源。没有浏览器来源头的本地请求可使用 `/api/tool` 和活动接口，不能把回环地址当作本机进程之间的身份隔离。请勿对外转发端口。
 
-桥接在同一进程中串行推理，默认总预算 45 秒，轮询间隔 200 毫秒，允许一次模型回退。清理有单独的短超时。空闲后从宿主 brain 根目录下该会话的 `.system_generated/logs/transcript.jsonl` 尾部读取最近一条无工具调用的 `PLANNER_RESPONSE`。仅接受可解析为 JSON 对象的正文或 JSON 代码块。末行未写完会等待刷新，不能靠上一条答案蒙混通过。
+**凭据与数据。** AGY 地址和 CSRF 令牌由宿主环境提供，对话客户端在内存中使用令牌，不将它持久化。独立的 `mcp_bridge.token` 文件含本地桥接令牌、PID 与端口，服务正常关闭时与 `runtime.json` 一起清除。桌宠启动使用筛选过的环境变量。请勿分享运行目录或完整进程参数。
 
-[角色引擎](../nekogravity/soul_engine.py) 校验 `reply_text`、`mood`、`action`、引用 ID 和可选记忆增量。未知动作字符串按心情归一并记录 `action_normalized`，错误类型和缺字段会失败。仅保留本次召回中的真实引用。新增项必须同分区、置信度至少 0.65，并通过内容与标签检查。`inner_thought` 是可选的角色小剧场。`verification_hash` 是去掉该字段后，对排序、紧凑、UTF-8 JSON 计算的 SHA-256，可复核字段一致性，不能证明远端身份。
+**素材服务。** [media_serve.mjs](../sidecars/nekogravity/lib/media_serve.mjs) 校验原始 URL、同源信息、文件名与文件身份，只为匹配的清单和 WebM 提供 `GET`、`HEAD` 与单段字节范围请求。测试素材目录须另外配置。
 
-### 插件与工作钩子
+## 对话与记忆如何分流
 
-- [Sidecar](../agy_plugin/sidecars/nekogravity_bridge/sidecar.py) 检查 Windows 宿主祖先进程链，向 `/api/sidecar/register` 注册，每 25 秒续租。租约 90 秒，超时或注册进程退出即失效。
-- `SessionStart` 只从 `work` 回传近期有效记录，最多 1499 个 UTF-8 字节。`Stop` 只递交会话标识，后台按字节水位读取符合条件的新增记录，脱敏后交给 AGY 提取。私有、临时、陪伴及内部会话跳过。记录与水位一起提交，失败按指数退避，最长一小时。
-- `tools/install_plugin.py` 仅管理插件根下的 `nekogravity` 和 `.nekogravity-history`。安装或撤回前记录摘要清单，同卷重命名，保留中断标记。插件自带独立 hooks 清单，不改全局挂载。以下演练只针对仓内临时目录。
+### 对话上下文
 
-```powershell
-python -B -X utf8 tools/install_plugin.py install --dry-run --target-dir out/plugin-lab
-python -B -X utf8 tools/install_plugin.py install --target-dir out/plugin-lab
-python -B -X utf8 tools/install_plugin.py status --target-dir out/plugin-lab
-python -B -X utf8 tools/install_plugin.py uninstall --target-dir out/plugin-lab
-python -B -X utf8 tools/install_plugin.py rollback --target-dir out/plugin-lab
-```
+[soul_chat.mjs](../lib/soul_chat.mjs) 先对用户输入做规则脱敏，并取当前分区最多 6 条相关记忆。两个模式都可以加入当前任务、最近几轮对话、产物名称及规则摘要。仅 `work` 模式额外按消息检索最多 3 条 AGY 原生历史片段。对话提示要求沿用当前 AGY 身份、规则和称呼，旧风格设置只作参考。
 
-`rollback` 撤回最近一次变更，上例最后一步会恢复卸载前的插件。可用 `--snapshot` 指定历史记录。不要在排查中删除历史目录。
+在线时，客户端通过本机 AGY 创建带内部标记的临时会话，等待完成并读取最终回复，随后尝试删除该临时会话。清理失败可能留下会话。模型调用使用 AGY 的订阅和额度，回环通信不代表模型离线运行。未连上 AGY 时，界面会提示离线，互动、记忆和背包仍可用。
 
-## 2 · 双分区 SQLite WAL 与 MCP
+### 本地 SQLite WAL
 
-[存储层](../nekogravity/memory/db.py) 将 `work` 和 `chat` 放在同一个 `memory.sqlite3` 的两套表中。分区名先经白名单，表内再用 `CHECK` 约束。每个分区有独立的记忆、人格、心情、水位和可选 FTS5 索引。每区最多一个激活角色。纠偏生成新行并链接旧版本，软删除和旧版本退出召回。管理员可在猫窝查看两区并导出含历史的 JSON，分区隔离不构成不同系统账户之间的访问控制。
+[common.mjs](../lib/common.mjs) 依次检查 `NEKOGRAVITY_DATA_DIR`、`PLUGIN_DATA` 和 `ANTIGRAVITY_PLUGIN_DATA`，未指定时使用平台用户数据目录。[memory_db.mjs](../lib/memory_db.mjs) 通过 `node:sqlite` 打开 `memory.sqlite3`，启用 WAL、外键和 `synchronous=FULL`。同一数据库内有两套物理表。
 
-[召回](../nekogravity/memory/recall.py) 优先对有效记录做词项检索，FTS5 不可用时使用词法路径。排序考虑命中、标签、稀有度、时间和置信度。仅 `chat` 在还有空位时补入最近写入或纠偏、置信度 ≥ 0.7 的偏好、心情、事件和事实，标记 `recency_fallback`。两路去重，共享默认 6 条、3000 字节预算，按完整 UTF-8 JSON 行裁切。
+| 工作区 | 陪伴区 | 用途 |
+| --- | --- | --- |
+| `work_memories` | `chat_memories` | 正文、标签、检索词、状态和修订关系 |
+| `work_fts` | `chat_fts` | 可用时启用的 FTS5 外部内容索引 |
+| `work_personas` | `chat_personas` | 各区风格偏好 |
+| `work_moods` | `chat_moods` | 动作和时间 |
+| `work_watermarks` | `chat_watermarks` | 按会话记录处理进度，原生增量同步使用工作区水位 |
 
-```powershell
-python -B -X utf8 -m nekogravity.cli mcp --partition work
-```
+- **隔离与检索。** 表上的 `CHECK` 约束固定分区。记忆和标签脱敏后分词，FTS5 筛选候选项，再按匹配程度排序。缺少 FTS5 时扫描当前分区的有效条目。动作可跨界面显示，其他分区的气泡文字会被清空。
+- **修订与备份。** 更正在同一事务中将原条目标为 `superseded`，再插入通过 `supersedes_id` 关联的新条目。升级前备份，手动备份也会保存两个分区的完整快照和 SHA-256 清单。库损坏或版本不兼容时拒绝写入。
+- **原生记忆。** [agy_native.mjs](../lib/agy_native.mjs) 只读打开 `conversation_summaries.db`，按需读取会话记录、Markdown 产物与全局规则。历史查询优先用原生全文索引，再用标题和摘要补充。它不会改写历史库。
+- **增量同步。** [consolidator.mjs](../lib/consolidator.mjs) 根据会话水位提炼、去重，将事实写入插件自己的 `work`。常驻模式启用原生轮询和自动记事时，启动约 6 秒后首次扫描，此后约每 5 分钟扫描一次。关闭自动记事会跳过自动提炼，仍可手动同步。
 
-[MCP](../nekogravity/memory/mcp_server.py) 使用 stdio 逐行 JSON-RPC 2.0。按 `initialize`、`notifications/initialized`、`tools/list`、`tools/call` 顺序握手和调用。单进程固定分区，每次调用必须传与启动参数一致的 `partition`，拒绝多余字段。工具统一加 `nekogravity_` 前缀，后缀为 `memory_search`、`memory_timeline`、`memory_status`、`memory_append`、`memory_correct`、`persona_get`。
+`Stop` 票据可含记录路径和末次输入的前 1,024 个字符。票据在提炼、脱敏之前写入，成功处理后删除，处理异常可能保留。关闭自动记事不会阻止钩子生成票据。不要向会话提供密钥，也不要公开票据或数据库快照。
 
-## 3 · 36 帧精灵、DPI 与像素穿透
+### MCP 工具的统计口径
 
-[几何探测](../nekogravity/physics/desktop_env.py) 读取显示器工作区与可见窗口边缘，不采集窗口标题。按显示器保留原点，逻辑坐标为 `origin + (physical − origin) × 96 / dpi`，支持负坐标。碰撞预留尾巴和窗口圆角的空间。物理以 60 Hz 固定步长推进，单次最多补算 120 毫秒。
+[lib/tools.mjs](../lib/tools.mjs) 定义 **11 个核心工具**，都要求显式传入 `partition`。原生历史来自 AGY，同步目标固定为本地 `work`。
 
-[PetWindow](../nekogravity/ui/pet_window.py) 全动作共用画布和脚底锚点。星米默认宽度 `round(320 × 0.42) = 134` 逻辑像素。按设备像素比缩放图像并设置 DPR，镜像后使用同一幅图判定点击。指针映射到实际像素后 alpha ≥ 12 才命中精灵，阴影和粒子不参与。常态用 `WM_NCHITTEST` 返回 `HTTRANSPARENT`，配合 `WS_EX_TRANSPARENT` 切换。按下、拖拽接近或投喂悬停时保留交互，避免丢失释放事件。
-
-气泡跟随可见包围盒并限制在工作区。星芒与粉心使用 1.2 逻辑像素圆角描边，初段保持清晰，随后渐隐。PNG 画布没有烘入这些叠加效果。详见[动作锚点与制包](SKIN_SPEC.md)。
-
-## 4 · 肚兜文件仓
-
-[路径检查](../nekogravity/redactor.py) 按路径组件拦截系统、密钥、浏览器配置及凭据位置。允许普通临时目录，对重解析点、链接、别名、重复来源和受保护的应用路径执行检查。单次收纳 1 至 256 个文件。
-
-| 阶段 | [账本与实体](../nekogravity/vault/manager.py)的提交顺序 |
+| 用途 | 工具 |
 | --- | --- |
-| 收纳 | 复制到暂存文件，复核源和副本 SHA-256、大小与源文件状态，发布实体后提交账本。移动模式再验证并尝试移除源文件，记录 `original_removed` |
-| 吐回 | 先验仓内实体，将意图写入 `pending`，独占创建目标，重名递增编号。复核目标和仓内 SHA-256 后标记 `returned`，保留历史及实体 |
-| 重试 | 每项业务操作使用唯一 `operation_id`。同一请求复用原 ID，完成后返回已有回执。未完成的吐回必须用原 ID、原条目和原目标继续 |
-| 体检 | 校验账本摘要与文件，报告缺失、不匹配、孤立实体和待完成操作。`ledger.json.bak` 保存前一版账本 |
+| 本地记忆 | `memory_search`、`memory_append`、`memory_correct`、`memory_timeline`、`memory_status` |
+| 偏好与动作 | `persona_get`、`pet_express` |
+| AGY 原生历史 | `agy_memory_status`、`agy_memory_search`、`agy_memory_artifacts`、`agy_memory_sync` |
 
-<a id="recovery"></a>
-### 迁移、备份与故障恢复
+`tools/list` 还列出打开界面的 `open_xingmi` 和 15 个仅供 App 调用的 `app_*` 工具，合计 27 项。`open_xingmi` 支持 `chat`、`vault`、`prefs` 三种初始视图。
 
-1. `memory.sqlite3` 使用 WAL、`synchronous=FULL`、外键和文件锁。`schema_migrations` 必须连续。v1 建立核心表，v2 加索引、水位和可用的 FTS5。每步先做一致性快照，再用 `BEGIN IMMEDIATE` 迁移，拒绝向下迁移。
-2. `backup` 用 SQLite 备份 API 创建独立快照，做完整性与外键检查，保存带 SHA-256 的清单。默认保留十份。恢复前校验 ID、哈希、结构与版本，先备份当前库，再恢复并补齐迁移，返回 `undo_snapshot_id`。两个分区一同恢复，游戏与最近溯源清空。
-3. 数据库损坏或缺失时保留数据库、WAL、SHM 和快照目录。停止写入，在隔离副本检查可用备份。应用不会用空库自动覆盖异常现场。记忆快照不包含肚兜、设置或自定义皮肤，完整迁移需停服后另行保全整个数据目录。
-4. 文件仓异常时先运行 `vault status`、`vault verify` 和 `vault history`。保留 `ledger.json`、`ledger.json.bak` 与文件实体。遇到部分写入且哈希不同的目标文件应先人工核对。不能通过删除账本或重复生成操作 ID 来恢复。
+## 星米的背包（肚兜）
 
-```powershell
-python -B -X utf8 -m nekogravity.cli backup --label before_upgrade
-python -B -X utf8 -m nekogravity.cli vault status
-python -B -X utf8 -m nekogravity.cli vault verify
-```
+[vault.mjs](../lib/vault.mjs) 将副本保存在 `vault/files/`，在 `vault/ledger.json` 记录项目、操作回执和待完成的取回请求。两个记忆分区共用背包。常驻服务可监听桌面新增文件并提示收纳，提示本身不会移动文件。
 
-确认要恢复的快照后，将 `backup` 返回的 `snapshot_id` 作为 `python -m nekogravity.cli restore` 的位置参数。运行中的数据、快照及 JSON 导出均应视为私有文件。
+| `ledgerState()` | 含义 | 处理方式 |
+| --- | --- | --- |
+| `fresh_empty` | 新目录，没有账本和遗留数据 | 首次收纳前先提交空账本 |
+| `ok` | 账本结构与校验和有效 | 可继续操作，文件内容在存取时核验 |
+| `missing_with_blobs` | 账本缺失，但仍有副本或其他遗留文件 | 停止写入，保留现场，先恢复匹配的账本 |
+| `corrupt` | 账本校验、解析或安全检查失败 | 停止写入，核对原账本和备份 |
 
-## 5 · 猫窝控制中心与安全模型
+**收纳。** 侧栏与 MCP App 提交文件名和字节，来源路径记为 `null`。桌宠拖入本机文件时可以获得路径，默认复制。按住 Shift 或启用「拖入移动」会请求移动，程序在提交副本后复核源文件指纹及两端 SHA-256，确认一致才尝试删除原件。删除结果见 `original_removed`。
 
-[守护进程](../nekogravity/server/daemon.py) 只绑定 `127.0.0.1`，默认从 18796 起最多尝试 128 个端口。`runtime_state.json` 只含 PID 与端口。请求检查来源、Host、Origin、Sec-Fetch-Site、路径和内容类型，请求体上限 1 MiB。静态界面与登记的皮肤图像可从本机读取，业务数据需要鉴权。
+**取回。** 先核验副本摘要，再选择有效原目录或桌面。重名时生成新文件名并使用排他复制，避免覆盖。写入目标前先记录 `pending`，复制后再次校验目标与副本。成功时将条目从 `stored` 改为 `returned`，清除 `pending`。条目从列表消失不意味着底层副本已擦除。
 
-- **浏览器**　入口片段中的一次性票据由前端立即从地址栏移除，45 秒内经 `POST /api/session` 换取 HttpOnly、SameSite=Strict、路径限于 `/api/` 的会话 Cookie，服务端有效期 12 小时。写请求要求同源 Origin。浏览器不能使用 `tickets`、`admin`、`mcp`、`retain`。
-- **原生与插件**　Windows 会话内存映射分发独立的原生、Hook 和 Sidecar 凭据。插件使用时间戳、随机数、请求路径和原始正文做 HMAC-SHA-256，接受时钟偏差不超过 10 秒，已用签名保留 25 秒防重放。信任边界包含同一账户下的本地进程。浏览器会话存储、操作系统分页和 AGY 自身记录由各自管理。
-- **屏幕感知**　默认关闭，开启必须二次确认。仅用户在气泡主动触发后复查授权，再读取可见窗口，局部计算尺寸和平均亮度。接口只接受 `width`、`height`、`brightness`，拒绝额外字段。撤销授权独立于推理写锁。
+**重试。** 账本通过锁串行更新，使用临时文件原子替换并保留上版 `ledger.json.bak`。同一 `operation_id` 与相同请求可复用回执，参数冲突会被拒绝。账本记录的文件名和路径、实际文件内容都属于私有数据。
 
-| 路由 | 契约 |
-| --- | --- |
-| `GET /api/status` | `active_skin`、`active_persona` 为 ID，后者指陪伴分区。保留 `skin`、`persona`、`channel`。UI 使用 `channel_label`、`model_label` 和 `labels` |
-| `POST /api/chat`、`/api/interact` | 选定分区、文本或互动事件。返回演示标识、动作和溯源。离线猫窝发送按钮只提示接入并保留草稿，重连不会自动发送 |
-| `POST /api/game/riddle/start` | 从最多 8 条近期有效陪伴记忆出三选一题，返回等值 `id` 和 `riddle_id`，答案留在服务端 |
-| `POST /api/game/riddle/answer` | `id` 加 `answer`，接受整数 0–2 或完整选项文字。兼容 `riddle_id`、`choice`，重复字段必须一致。有效期 900 秒，最多保留 16 题。成功即作废，点评失败可在有效期内重试 |
-| `POST /api/skins/validate`、`/api/skins/activate` | 校验、显式导入和启用分开，重复 ID 返回冲突 |
+## 动画、命中与桌面窗口
 
-参数错误返回 400，授权失败 403，过期题目或资源缺失 404，冲突或仓库异常 409，AGY 回复失败 502，本地服务异常 503。猫窝在 930px 及以下用动态视口固定顶栏和底栏，仅 `main` 滚动。浏览器检查覆盖切页回顶、双侧留白、末项可见性、断线提示与恢复连接。
+1. **动作选择。** [behavior.js](../sidecars/nekogravity/renderer/behavior.js) 处理任务、触摸、拖动、投喂和睡眠状态。[rig.js](../sidecars/nekogravity/renderer/rig.js) 加载 WebP 与几何信息，再尝试加载视频清单。原生侧栏和桌宠共用这条路径。MCP App 独立使用单个视频元素，通过 `app_get_clip` 和 `app_get_poster` 取材。
+2. **双视频切换。** [VideoRig](../sidecars/nekogravity/renderer/video_rig.js) 使用两个静音 `<video>` 槽，当前槽继续显示，待播槽完成播放启动、尺寸和 Alpha 检查后才接替。请求序号阻止过期回调覆盖新动作。优先用视频帧回调，缺失时用动画帧按时间采样。循环回跳可用缓存首帧填补空隙，单次动作保留尾帧。解码失败、超时或透明度异常时回退到静态立绘。
+3. **合成。** `RigidSurface` 优先使用 WebGL2，无法取得上下文时使用 Canvas2D。普通切换默认交叉淡化 180 ms，工作和坐姿进出片段用 60 ms，涉及睡眠时至少 360 ms。镜像翻转时跳过混合。锚点和画布规格见 [SKIN_SPEC.md](SKIN_SPEC.md)。
+4. **命中。** `alphaMap` 缓存原分辨率 Alpha 和 8×8 像素块占用表。`opaqueAt` 反算平移、镜像及横纵缩放，先排除空块，再检查当前帧对应像素是否满足 `Alpha > 20`。桌宠同时考虑菜单、输入框和拖拽捕获，主进程用 `setIgnoreMouseEvents` 让其余区域穿透。
+5. **落脚。** Windows 上的 [win32_ledges.mjs](../sidecars/nekogravity/lib/win32_ledges.mjs) 通过 `node:ffi` 枚举窗口并读取 DWM 边界，排除自身、最小化、隐藏及工具窗口，再扣除被前景窗口遮挡的区段。其他平台或 FFI 不可用时不提供原生窗沿。桌宠可用 `Ctrl+Alt+N` 显隐，返回侧栏时撤销桌宠权限并停止进程。
+
+## 验证入口
+
+在源码仓根目录运行 [开发与验证命令](../README.md#开发与验证)。`tools/release.py --runtime` 对隔离安装副本验证 MCP 与离线 Sidecar。真机验收还需在 AGY 中打开侧栏，观察任务切换，实际拖入和取回测试文件，并检查桌宠的穿透、落脚和召回。

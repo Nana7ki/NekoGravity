@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NekoGravity · 双子星喵</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./stage_preview.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="38" height="40" viewBox="0 0 40 40" aria-hidden="true">
+      <defs><linearGradient id="logo" x2="100%" y2="100%"><stop stop-color="#81dcff"/><stop offset=".55" stop-color="#b8a0ff"/><stop offset="1" stop-color="#ffa4e8"/></linearGradient></defs>
+      <path fill="url(#logo)" d="M5 18 4 5Q4 3 6 4l10 6q4-1 8 0l10-6q2-1 2 1l-1 13c7 22-37 22-30 0Z"/>
+      <path fill="#151628" d="M20 11Q21 20 30 21 21 22 20 31 19 22 10 21 19 20 20 11Z"/>
+    </svg>
+    NekoGravity
+  </div>
+  <span class="divider"></span><span class="sub">动作验收台</span>
+  <div class="stats"><i></i><span id="engine">加载中</span><b id="fps">-- FPS</b></div>
+</header>
+<main>
+  <section id="stage" data-bg="sky" aria-label="桌宠互动舞台">
+    <canvas id="sky"></canvas>
+    <div class="toolbar">
+      <div class="segment" aria-label="舞台背景">
+        <button data-bg="checker">棋盘格</button>
+        <button data-bg="sky" data-icon="mount" aria-pressed="true">星空</button>
+        <button data-bg="white">纯白</button>
+        <button data-bg="black">纯黑</button>
+      </div>
+      <div class="tools">
+        <button id="pause" data-icon="pause" title="暂停" aria-label="暂停"></button>
+        <button id="expand" data-icon="expand" title="全屏" aria-label="全屏"></button>
+      </div>
+    </div>
+    <div id="shadow"></div><div id="ledge"></div>
+    <canvas id="body"></canvas><canvas id="ruler"></canvas><canvas id="effects"></canvas>
+    <div id="loading" role="status">正在加载原画…</div>
+    <div id="guide"><span data-icon="hand"></span>轻抚头顶 · 连戳脸颊 · 拖动抛起</div>
+    <div id="drop">把文件送到嘴边</div>
+  </section>
+  <aside>
+    <div class="profile">
+      <div class="portrait"><canvas id="avatar" width="132" height="132"></canvas></div>
+      <div><h1>双子星喵</h1><p id="source">Gemini Chibi</p></div>
+      <button id="reset" data-icon="reset" title="回到待机" aria-label="回到待机"></button>
+    </div>
+    <div class="row"><label for="size">参考身高 <output for="size" id="sizeValue">420 px</output></label>
+      <label class="toggle"><input id="rulers" type="checkbox">参考标尺</label></div>
+    <input id="size" type="range" min="240" max="520" value="420" step="1">
+    <div class="row"><label for="pose">当前姿态</label><small id="count"></small></div>
+    <div class="selector"><select id="pose" aria-label="选择姿态"></select><span data-icon="down"></span></div>
+    <p id="fallback" hidden></p>
+    <div class="row actions"><h2>互动场景</h2><span id="state"></span></div>
+    <div class="grid">
+      <button data-action="petting" data-icon="hand">摸头</button>
+      <button data-action="annoyed" data-icon="poke">戳脸</button>
+      <button data-action="walk" data-icon="walk">散步巡逻</button>
+      <button data-action="sit_ledge" data-icon="sit">窗沿坐下</button>
+      <button data-action="edge_left_peek" data-icon="peek">贴边偷瞄</button>
+      <button data-action="dizzy" data-icon="dizzy">摇晕</button>
+      <button data-action="feed" data-icon="feed">投喂文件</button>
+      <button data-action="spit_proud" data-icon="spit">吐回文件</button>
+      <button data-action="sleeping" data-icon="moon">睡觉</button>
+      <button data-action="quota_sad" data-icon="quota">看额度</button>
+    </div>
+    <p class="caption">可拖入文件演示，仅显示文件名，不移动文件</p>
+    <section id="hud" aria-label="播放实测">
+      <div><span id="activeClip">—</span><strong id="activeMode">—</strong></div>
+      <dl>
+        <dt>绘制 / 解码</dt><dd id="rates">—</dd>
+        <dt>呈现帧数</dt><dd id="presentedVideoFrames">0</dd>
+        <dt>循环次数</dt><dd id="loopCount">0</dd>
+        <dt>接缝间隔</dt><dd id="loopGapMs">—</dd>
+        <dt>切换延迟</dt><dd id="switchLatencyMs">—</dd>
+        <dt>丢帧</dt><dd id="droppedFrames">0</dd>
+      </dl>
+      <div><span>Alpha 像素验证</span><strong id="alphaVerified">—</strong></div>
+    </section>
+  </aside>
+</main>
+<footer><span>NEKOGRAVITY &nbsp; / &nbsp; WEBM</span><span>Art &nbsp; ZipZipPipe · ai-chan-sheets · ai-girls &nbsp; / &nbsp; CC BY-NC-SA 4.0</span></footer>
+<script type="module" src="./stage_preview.js"></script>
+</body>
+</html>

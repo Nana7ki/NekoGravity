@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>星米伙伴</title>
+<style>
+* { box-sizing:border-box }
+[hidden] { display:none!important }
+:root {
+  color-scheme:dark;
+  --bg:#11121b; --surface:#1b1d2b; --soft:#24273a; --ink:#f6f4ff; --muted:#acafc8;
+  --line:#ffffff18; --accent:#c4b6ff; --on-accent:#271d48; --mine:#413766;
+  --ok:#70e2be; --tint:#aba2ff18;
+  font:14px/1.55 var(--font-sans,"Segoe UI"),"Microsoft YaHei UI",system-ui,sans-serif;
+  color:var(--ink); background:var(--bg); accent-color:var(--accent)
+}
+:root[data-theme=light] {
+  color-scheme:light;
+  --bg:#f5f5fc; --surface:white; --soft:#f1f0fa; --ink:#24243d; --muted:#61627c;
+  --line:#2923571c; --accent:#674ac5; --on-accent:white; --mine:#e8e1ff; --ok:#158768; --tint:#7764e413
+}
+html,body { margin:0; height:100% }
+body {
+  display:flex; flex-direction:column; min-height:380px;
+  background:radial-gradient(ellipse at 20% 0%,var(--tint),transparent 64%);
+  padding:0 12px 12px
+}
+h1,h2,h3,p { margin:0 }
+h1 { font-size:18px; font-weight:680; letter-spacing:.05em }
+h2 { font-size:17px }
+h3 { font-size:14px; font-weight:620 }
+button,input,textarea {
+  font:inherit; color:inherit; border-radius:11px; border:1px solid var(--line); min-width:0;
+  background:var(--soft); padding:8px 11px
+}
+input:not([type=checkbox]),textarea { width:100%; flex:1 }
+textarea { resize:vertical; min-height:62px }
+input::placeholder,textarea::placeholder { color:var(--muted); opacity:.9 }
+button {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  cursor:pointer; font-size:13px; white-space:nowrap; transition:transform .16s,border-color .16s
+}
+button:hover { background:var(--tint); border-color:var(--accent) }
+button:active { transform:scale(.96) }
+button:disabled { cursor:wait; opacity:.6 }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+button[aria-pressed=true] { color:var(--accent); background:var(--tint); border-color:var(--line) }
+svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; flex:none }
+.primary,.primary:hover { background:var(--accent); color:var(--on-accent); font-weight:600 }
+.primary:hover { filter:brightness(1.08) }
+.row,header,nav,.brand,.presence,.subhead,.entry,label { display:flex; gap:8px; align-items:center }
+header,main { width:100%; max-width:1160px; margin:0 auto }
+header,.subhead,.entry { justify-content:space-between }
+header { flex:none; min-height:61px; padding:0 2px }
+.brand { min-width:0 }
+.brand svg { width:26px; height:26px; fill:var(--accent); stroke:none }
+.presence,small,.hint { font-size:12px; color:var(--muted) }
+.presence { gap:6px; margin-left:2px }
+.presence::before { content:""; width:7px; height:7px; border-radius:50%; background:#d79d5f; flex:none }
+.presence.live::before { background:var(--ok); box-shadow:0 0 8px var(--ok) }
+nav { gap:4px }
+nav button,#send { width:36px; height:36px; padding:0; position:relative }
+nav button { background:transparent; border-color:transparent; color:var(--muted) }
+#badge {
+  position:absolute; right:-3px; top:-2px; min-width:16px; padding:0 4px;
+  background:var(--accent); color:var(--on-accent); border-radius:20px; font:bold 10px/16px system-ui
+}
+main {
+  display:grid; grid-template-rows:clamp(125px,38dvh,390px) minmax(0,1fr);
+  grid-template-columns:minmax(0,1fr); gap:10px; flex:1; min-height:0
+}
+#stage,.panel { border-radius:20px; border:1px solid var(--line); overflow:hidden; position:relative; min-width:0 }
+#stage { background:linear-gradient(#11142e,#4c539c 55%,#ffc8b3 84%,#202347); isolation:isolate }
+#sky { width:100%; height:100%; position:absolute; inset:0 }
+#moon {
+  position:absolute; left:9%; top:12%; width:28px; height:28px; border-radius:50%;
+  box-shadow:-6px 5px 0 #fff6d9, -8px 8px 18px #ffe8ce44; transform:rotate(-12deg)
+}
+#actor {
+  position:absolute; height:100%; aspect-ratio:2/3; left:50%; bottom:0;
+  transform:translateX(-50%); user-select:none
+}
+#actor::before {
+  content:""; position:absolute; width:66%; height:6%; left:17%; bottom:4.3%;
+  border-radius:50%; background:#17173c88; filter:blur(5px)
+}
+#poster,#actor video { width:100%; height:100%; object-fit:contain; position:absolute; inset:0; pointer-events:none }
+#poster { height:78%; top:auto; bottom:6% }
+#actor button {
+  padding:0; position:absolute; width:62%; left:19%; background:transparent; border:0; border-radius:35%;
+  touch-action:manipulation
+}
+#actor button:focus-visible { outline:2px dashed white }
+[data-zone=head] { top:19%; height:15% }
+[data-zone=face] { top:34%; height:13% }
+[data-zone=body] { top:47%; height:46% }
+#pose {
+  position:absolute; left:12px; bottom:10px; color:white; font-size:11.5px;
+  background:#14132e88; padding:3px 9px; border:1px solid #ffffff29; border-radius:15px;
+  pointer-events:none; display:flex; gap:5px; align-items:center
+}
+#pose::before { content:"✦"; color:#ffe8b6 }
+#bubble {
+  position:absolute; left:50%; top:5%; transform:translateX(-50%); width:max-content; max-width:90%;
+  padding:7px 13px; border-radius:16px; font-size:13px; background:#fffffff5; color:#302647;
+  box-shadow:0 5px 16px #1b1d4133; pointer-events:none; overflow-wrap:anywhere
+}
+#bubble::after { content:""; position:absolute; width:10px; height:10px; bottom:-4px; left:48%; transform:rotate(45deg); background:white }
+.drag::after {
+  content:"松手，放进背包"; position:absolute; inset:5px; display:grid; place-items:center;
+  background:#24234cdd; color:white; font-size:16px; border:2px dashed #dacbff; border-radius:16px; pointer-events:none
+}
+.panel { background:var(--surface); padding:14px; display:flex; flex-direction:column; gap:12px }
+#chat { min-height:0 }
+#context {
+  display:flex; gap:7px; align-items:center; color:var(--accent); background:var(--tint);
+  font-size:12px; border-radius:18px; padding:6px 10px; max-width:100%; align-self:flex-start
+}
+#context span { text-overflow:ellipsis; white-space:nowrap; overflow:hidden }
+#context svg { width:15px; height:15px }
+#log { flex:1; overflow:auto; scrollbar-width:thin; padding-right:3px; min-height:0 }
+.line { display:flex; align-items:flex-start; gap:8px; margin:0 0 12px }
+.line:last-child { margin-bottom:0 }
+.line.mine { justify-content:flex-end }
+.line p {
+  padding:9px 13px; background:var(--soft); border-radius:4px 16px 16px 16px;
+  max-width:82%; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.65
+}
+.mine p { background:var(--mine); border-radius:16px 4px 16px 16px }
+.avatar {
+  width:32px; height:32px; border-radius:50%; flex:none; background:#504d89 var(--avatar,none) center 10%/165% auto no-repeat;
+  border:1px solid #bbb1ff59
+}
+#composer { display:flex; flex-direction:column; gap:10px }
+#chips { display:flex; gap:6px; flex-wrap:wrap }
+#chips button { border-radius:22px; padding:5px 10px; font-size:12px; color:var(--muted); background:transparent }
+#chips button:hover { color:var(--accent) }
+#write { background:var(--soft); border:1px solid var(--line); border-radius:16px; padding:8px 9px }
+#write:focus-within { border-color:var(--accent) }
+#message { background:transparent; border:0; padding:3px 4px 9px; outline:0 }
+#write .row { justify-content:space-between }
+.seg { display:flex; border-radius:10px; background:var(--bg); padding:3px; gap:2px }
+.seg button { background:transparent; color:var(--muted); border:0; flex:1; border-radius:8px; padding:4px 11px; font-size:12px }
+.seg button[aria-pressed=true] { background:var(--mine); color:var(--ink) }
+#vault,#prefs { overflow-y:auto; scrollbar-width:thin }
+.subhead { position:sticky; top:-14px; background:var(--surface); z-index:2; padding-block:10px; margin-block:-10px }
+.subhead button,.entry button { padding:5px 10px; font-size:12px }
+.group,.list { display:grid; gap:10px; align-content:start }
+.group { border-top:1px solid var(--line); padding:16px 0 4px; flex:none }
+label { font-size:13px }
+input[type=checkbox] { margin:0; width:16px; height:16px }
+#choose { border:1.5px dashed var(--accent); color:var(--accent); padding:26px 10px; position:relative; flex-direction:column }
+#choose svg { width:26px; height:26px }
+.entry { padding:10px 0; border-bottom:1px solid var(--line); font-size:13px }
+.entry div { min-width:0; overflow-wrap:anywhere; white-space:pre-wrap }
+.entry small { display:block; margin-top:4px }
+.entry button { flex:none }
+#backup { margin-right:auto }
+#quota progress { width:100%; height:9px }
+#notice { position:fixed; top:68px; left:50%; transform:translateX(-50%); width:max-content; max-width:94%; border-radius:13px; font-size:13px; padding:10px 16px; background:var(--ink); color:var(--bg); box-shadow:0 4px 20px #09062244; z-index:5; pointer-events:none }
+@media (max-width:759px) {
+  body:not([data-view=chat]) #stage { display:none }
+  body:not([data-view=chat]) main { grid-template-rows:minmax(0,1fr) }
+}
+@media (min-width:760px) {
+  body { padding:0 clamp(20px,4vw,60px) clamp(22px,5vh,60px) }
+  header { min-height:clamp(72px,10vh,102px) }
+  nav { gap:9px }
+  nav button { background:var(--surface); border-color:var(--line); width:40px; height:40px }
+  main { grid-template: minmax(0,1fr) / minmax(0,1fr) minmax(360px,1.08fr); gap:clamp(16px,2vw,28px) }
+  .panel { padding:clamp(18px,2vw,28px); gap:18px }
+  .subhead { top:calc(-1 * clamp(18px,2vw,28px)) }
+  #moon { width:40px; height:40px; left:13% }
+  #actor { height:min(95%,54vw,800px) }
+  #bubble { top:9%; padding:10px 17px; font-size:14px }
+  #pose { left:18px; bottom:16px; font-size:13px }
+  #log { font-size:15px }
+  #composer { gap:14px }
+  #message { padding:6px 6px 16px }
+}
+@media (max-height:630px) and (max-width:759px) {
+  header { min-height:48px }
+  main { grid-template-rows:clamp(100px,30dvh,190px) minmax(0,1fr); gap:6px }
+  .panel,#composer { gap:7px }
+  .panel { padding:10px }
+  #write { display:flex; gap:5px; align-items:center; padding:5px }
+  #message { padding:5px }
+  #write .seg button { padding:4px 6px }
+  #bubble { top:2%; padding:4px 8px }
+}
+@media (max-height:480px) and (max-width:759px) { #chips { display:none } }
+@media (max-width:350px) { .presence { font-size:11px } .brand,nav { gap:3px } #chips button { padding:4px 7px } }
+</style>
+</head>
+<body data-view="chat">
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M14 1Q16 14 29 16Q16 18 14 31Q12 18 0 16Q12 14 14 1"/><path fill="#84dcf3" d="M26 0Q27 5 32 6Q27 7 26 12Q25 7 20 6Q25 5 26 0"/></svg>
+    <h1>星米</h1><span id="presence" class="presence">连接中</span>
+  </div>
+  <nav aria-label="快捷操作">
+    <button id="bag" data-view="vault" aria-label="背包" title="背包" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5V4a3 2 0 0 1 6 0v1M9 5h6a6 6 0 0 1 6 6v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-7a6 6 0 0 1 6-6ZM7 20v-5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v5M10 9h4M14 13v2"/></svg>
+      <span id="badge" hidden></span>
+    </button>
+    <button id="desktop" aria-label="脱框到全桌面悬浮" title="脱框到全桌面悬浮" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5M4 4l6 6m4 4 6 6"/></svg>
+    </button>
+    <button data-view="prefs" aria-label="偏好与记事" title="偏好与记事" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h11m4 0h3M3 18h6m4 0h8"/><circle cx="9" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></svg>
+    </button>
+  </nav>
+</header>
+<main>
+  <section id="stage" aria-label="和星米互动，也可以拖入文件">
+    <canvas id="sky" aria-hidden="true"></canvas><div id="moon"></div>
+    <div id="actor">
+      <img id="poster" alt="星米" hidden>
+      <video muted playsinline loop hidden aria-hidden="true"></video>
+      <button data-zone="head" title="摸摸头" aria-label="摸摸头"></button>
+      <button data-zone="face" title="戳戳脸" aria-label="戳戳脸"></button>
+      <button data-zone="body" title="抱一抱" aria-label="抱一抱"></button>
+    </div>
+    <span id="pose">等我一下…</span>
+    <span id="bubble" hidden></span>
+  </section>
+  <section id="chat" class="panel" aria-label="对话">
+    <div id="context" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l3-8 5 16 3-8h5"/></svg><span></span></div>
+    <div id="log" role="log" aria-live="polite"></div>
+    <form id="composer">
+      <div id="chips">
+        <button type="button" id="prompt">聊聊今天</button>
+        <button type="button" id="pet">摸摸头</button>
+        <button type="button" id="remember">记一件事</button>
+      </div>
+      <div id="write">
+        <input id="message" aria-label="聊天内容" placeholder="和星米说点什么…" autocomplete="off" maxlength="4096" required>
+        <div class="row">
+          <div class="seg" role="group" aria-label="对话分区">
+            <button type="button" data-part="chat" aria-pressed="true">陪伴</button>
+            <button type="button" data-part="work" aria-pressed="false">工作</button>
+          </div>
+          <button id="send" class="primary" aria-label="发送" title="发送"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-6 17-3-7ZM11 14l9-10"/></svg></button>
+        </div>
+      </div>
+    </form>
+  </section>
+  <section id="vault" class="panel" hidden>
+    <div class="subhead"><h2>星米的背包</h2><button data-view="chat">返回聊天</button></div>
+    <button id="choose"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>选择文件，或拖到这里</button>
+    <input type="file" id="files" multiple hidden>
+    <p class="hint">每次最多 32 个文件，共 8 MiB。背包只收副本，放回桌面时遇到重名会自动改名。</p>
+    <div id="items" class="list"></div>
+  </section>
+  <section id="prefs" class="panel" hidden>
+    <div class="subhead"><h2>偏好与记事</h2><button data-view="chat">返回聊天</button></div>
+    <div class="group">
+      <h3>在哪里陪你</h3>
+      <div class="seg" role="group" aria-label="出现方式">
+        <button data-mode="sidecar_panel">侧栏</button><button data-mode="desktop_pet">全桌面悬浮</button>
+      </div>
+      <p class="hint" id="modeHint"></p>
+    </div>
+    <div class="group">
+      <h3>互动与活跃度</h3>
+      <p class="hint">对话风格与称呼已自动连通你当前的 AGY，无需单独设定人设。</p>
+      <div class="seg" role="group" aria-label="活跃度">
+        <button data-level="quiet">安静</button><button data-level="balanced">适中</button><button data-level="lively">元气</button>
+      </div>
+    </div>
+    <div class="group">
+      <h3 id="noteTitle">星米的记事本</h3>
+      <label><input type="checkbox" id="auto">自动记下工作要点</label>
+      <form id="edit" class="list">
+        <textarea id="note" rows="2" maxlength="4096" placeholder="有什么想让我记住的？" aria-label="记事内容" required></textarea>
+        <div class="row">
+          <button type="button" id="backup" title="在本机备份全部记事">备份全部</button>
+          <button type="button" id="cancel" hidden>取消</button>
+          <button class="primary" id="save">记下来</button>
+        </div>
+      </form>
+      <form class="row" id="search">
+        <input id="query" type="search" placeholder="搜一搜记过的事…" aria-label="记事关键词" maxlength="256">
+        <button>查找</button>
+      </form>
+      <div class="list" id="notes"></div>
+    </div>
+    <div class="group"><h3>AGY 剩余额度</h3><div id="quota" class="list hint">暂时没有额度信息。</div></div>
+  </section>
+</main>
+<output id="notice" role="status" hidden></output>
+<!-- APP_BUNDLE -->
+</body>
+</html>

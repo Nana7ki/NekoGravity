@@ -1,0 +1,58 @@
+{
+  "sleeping": {
+    "targetHeight": 365,
+    "eyes": [
+      [
+        135.5,
+        412.4
+      ],
+      [
+        185.1,
+        390.2
+      ]
+    ],
+    "noTail": true
+  },
+  "quota_sad": {
+    "noTail": true
+  },
+  "thinking": {
+    "noTail": true
+  },
+  "annoyed": {
+    "tailSeeds": [
+      [
+        344,
+        345
+      ],
+      [
+        366,
+        251
+      ]
+    ]
+  },
+  "curious_peek": {
+    "tailSeeds": [
+      [
+        319,
+        318
+      ],
+      [
+        338,
+        325
+      ]
+    ]
+  },
+  "error_sweat": {
+    "tailSeeds": [
+      [
+        333,
+        324
+      ],
+      [
+        358,
+        488
+      ]
+    ]
+  }
+}
