@@ -99,7 +99,7 @@ export async function mountCompanion({rpc,frame=viewport(),host,assets,mediaBase
   catch (err) { rig.dispose(); throw err; }
   let actor,face,raf=null,last=performance.now(),cursorX=-1,cursorY=-1,interactive,screenId;
   let actorOrigin={x:0,y:0},actorView={width:1,height:1,scale:1,videoScale:1};
-  let partition='chat',petId,latest,offerId,move=false,muted=false,expires=0,care=Date.now()+45*60000;
+  let partition='chat',petId,latest,offerId,move=false,muted=false,dndFullscreen=true,autoLedge=false,expires=0,care=Date.now()+45*60000;
   let reported=false,dragTimer,lastTouch=0,alive=true,heightSaveTimer=null,careIndex=0;
   let latestActivity={active:false,runningCount:0,source:'idle',sessions:[]};
   let latestLiveContext={available:false,active:false,currentTask:null,lastUser:''};
@@ -387,7 +387,7 @@ export async function mountCompanion({rpc,frame=viewport(),host,assets,mediaBase
     say(muted?'我先安静会儿，你找我聊天我还会回。':'好啦，有新鲜事我再叫你~',2.4,{force:true});
     savePreference({muted});
   });
-  let moveBtn=null;
+  let moveBtn=null,ledgeBtn=null,dndBtn=null;
   if (host) {
     moveBtn=button(toggleRow,'📋 拖入复制',()=>{
       move=!move;
@@ -395,6 +395,22 @@ export async function mountCompanion({rpc,frame=viewport(),host,assets,mediaBase
       moveBtn.classList.toggle('selected',move);
     });
     moveBtn.title='按住 Shift 拖入也能移动。文件核对无误后会删除原件。';
+    const desktopToggleRow=add(menu,'div','menu-split');
+    ledgeBtn=button(desktopToggleRow,'🪟 自主爬窗沿',()=>{
+      autoLedge=!autoLedge;
+      actor?.setAutoLedge(autoLedge);
+      syncMenuState();
+      say(autoLedge?'那我偶尔自己跳上窗边坐坐哦~':'好呀，我就乖乖待在任务栏旁边。',2.4,{force:true});
+      savePreference({autoLedge});
+    });
+    ledgeBtn.title='开启后星米偶尔会自己跳到活跃窗口顶边坐着';
+    dndBtn=button(desktopToggleRow,'🛡️ 全屏免打扰',()=>{
+      dndFullscreen=!dndFullscreen;
+      syncMenuState();
+      say(dndFullscreen?'开全屏游戏或演示时我会先躲起来~':'好，全屏时我也会乖乖留着。',2.4,{force:true});
+      savePreference({dndFullscreen});
+    });
+    dndBtn.title='全屏游戏、全屏视频或演示时自动暂隐，退出后恢复';
   }
 
   add(menu,'div','menu-sep');
@@ -434,6 +450,14 @@ export async function mountCompanion({rpc,frame=viewport(),host,assets,mediaBase
     spitBtn.textContent=latestVaultCount ? `🎒 背包 (${latestVaultCount}) ${bagOpen?'▾':'▸'}` : '🎒 背包空空的';
     muteBtn.textContent=muted ? '🔇 打开气泡' : '🔊 关闭气泡';
     muteBtn.classList.toggle('selected',muted);
+    if (ledgeBtn) {
+      ledgeBtn.textContent=autoLedge ? '🪟 自主爬窗沿 ✓' : '🪟 自主爬窗沿';
+      ledgeBtn.classList.toggle('selected',autoLedge);
+    }
+    if (dndBtn) {
+      dndBtn.textContent=dndFullscreen ? '🛡️ 全屏免打扰 ✓' : '🛡️ 全屏免打扰';
+      dndBtn.classList.toggle('selected',dndFullscreen);
+    }
   }
   const offer=add(root,'div','glass offer'),description=add(offer,'span'),choices=add(offer,'div','row');
   button(choices,'收好副本',async()=>{
@@ -472,6 +496,8 @@ export async function mountCompanion({rpc,frame=viewport(),host,assets,mediaBase
       if (actor) releasePointer();
       frame=f;
       actor=new Patrol(f,rig.manifest,height);
+      actor.setActivity(activityLevel);
+      actor.setAutoLedge(autoLedge);
       resizeActor();
       resizeEffects();
       for (const el of zones) el.style.transform='scale('+Math.max(1,f.scale)+')';
@@ -503,6 +529,13 @@ export async function mountCompanion({rpc,frame=viewport(),host,assets,mediaBase
       if (typeof state.petPrefs.muted==='boolean') muted=state.petPrefs.muted;
       if (host && Number.isInteger(state.petPrefs.height) && state.petPrefs.height!==height)
         applyHeight(state.petPrefs.height,false);
+    }
+    if (state.desktopPrefs) {
+      if (typeof state.desktopPrefs.dndFullscreen==='boolean') dndFullscreen=state.desktopPrefs.dndFullscreen;
+      if (typeof state.desktopPrefs.autoLedge==='boolean') {
+        autoLedge=state.desktopPrefs.autoLedge;
+        actor?.setAutoLedge(autoLedge);
+      }
     }
     const wasWorking=actor.agyWorking;
     if (state.activity && typeof state.activity.active==='boolean') {

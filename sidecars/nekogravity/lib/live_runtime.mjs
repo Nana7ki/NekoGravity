@@ -18,8 +18,8 @@ export class LiveRuntime {
   active=null;
   queue=Promise.resolve();
   state={mode:modes[0],running:true,message:''};
-  constructor({publish,snapshot,dispatch,dir,launch=launchDesktop,attach=startOverlay,locate=locateIcon}) {
-    Object.assign(this,{publish,snapshot,dispatch,dir,launch,attach,locate});
+  constructor({publish,snapshot,dispatch,dir,getPrefs=()=>({}),launch=launchDesktop,attach=startOverlay,locate=locateIcon}) {
+    Object.assign(this,{publish,snapshot,dispatch,dir,getPrefs,launch,attach,locate});
   }
   status() {
     const {mode}=this.state;
@@ -111,9 +111,19 @@ export class LiveRuntime {
         !Number.isFinite(scale) || scale<=0 || !Number.isSafeInteger(count) || count<0 || !Number.isSafeInteger(fps) || fps<0 ||
         [hidden,shortcut,ready].some(v=>typeof v!=='boolean')) throw new TypeError();
     if (ready) clearTimeout(this.active.deadline);
+    const prefs=this.getPrefs() || {};
+    const dndFullscreen=prefs.dndFullscreen!==false;
     const ledges=this.active.controller.ledges();
+    const fullscreen=Boolean(dndFullscreen && this.active.controller.fullscreen?.());
+    const probeScale=this.active.controller.scale?.();
     this.report({running:ready,display,scale,ledgeCount:count,hidden,shortcut,fps});
-    return {ledges};
+    return {
+      ledges,
+      fullscreen,
+      muted:Boolean(prefs.muted),
+      dndFullscreen,
+      ...(Number.isFinite(probeScale) && probeScale>0 ? {scale:probeScale} : {}),
+    };
   }
   async close() { this.closed=true; await this.set(modes[0]); }
 }

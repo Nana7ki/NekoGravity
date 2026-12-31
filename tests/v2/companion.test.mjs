@@ -9,10 +9,12 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {sandbox,root} from './helpers.mjs';
 import {profileDirectory,isAppWindow,parsePort,targets,overlaySource} from '../../sidecars/nekogravity/lib/cdp_overlay.mjs';
 import {launchSpec,findElectron} from '../../sidecars/nekogravity/lib/desktop_launcher.mjs';
-import {parseLedges,createLedgeProbe,primaryScale} from '../../sidecars/nekogravity/lib/win32_ledges.mjs';
+import {parseLedges,createLedgeProbe,primaryScale,isFullscreenApp} from '../../sidecars/nekogravity/lib/win32_ledges.mjs';
 import {HOST_POLL_MS,hostGone,monitorHost} from '../../sidecars/nekogravity/desktop/host_liveness.mjs';
 import {geometry,usableEdges,Patrol} from '../../sidecars/nekogravity/desktop/patrol.js';
 import {Behavior} from '../../sidecars/nekogravity/renderer/behavior.js';
+import {wrapBubbleLines} from '../../sidecars/nekogravity/renderer/fx.js';
+import {resolveSkyTheme} from '../../sidecars/nekogravity/renderer/sky.js';
 import {startSidecar} from '../../sidecars/nekogravity/server.mjs';
 import {AgyRPC} from '../../lib/agy_rpc.mjs';
 
@@ -576,5 +578,97 @@ test('walk displacement speed follows fps, cycleFrames|frames and stridePx',()=>
   assert.equal(actor.view.videoScale,0.5);
   actor.walk();
   assert.ok(Math.abs(run(actor,1,1/60)-50)<1);
+});
+
+test('isFullscreenApp distinguishes real fullscreen apps from normal maximized windows and shell surfaces',()=>{
+  const mon={left:0,top:0,right:1920,bottom:1080,workLeft:0,workTop:0,workRight:1920,workBottom:1040};
+  const maximized={visible:true,pid:42,className:'Chrome_WidgetWin_1',style:0x00CF0000,left:0,top:0,right:1920,bottom:1040};
+  const fullscreen={visible:true,pid:42,className:'Chrome_WidgetWin_1',style:0x16000000,left:0,top:0,right:1920,bottom:1080};
+  const desktopShell={visible:true,pid:99,className:'WorkerW',style:0,left:0,top:0,right:1920,bottom:1080};
+  assert.equal(isFullscreenApp({notificationState:0,foreground:maximized,monitor:mon,ownPids:[10]}),false);
+  assert.equal(isFullscreenApp({notificationState:0,foreground:fullscreen,monitor:mon,ownPids:[10]}),true);
+  assert.equal(isFullscreenApp({notificationState:3,foreground:maximized,monitor:mon,ownPids:[10]}),true);
+  assert.equal(isFullscreenApp({notificationState:3,foreground:fullscreen,monitor:mon,ownPids:[42]}),false);
+  assert.equal(isFullscreenApp({notificationState:3,foreground:desktopShell,monitor:mon,ownPids:[10]}),false);
+  // Auto-hidden taskbar (work == monitor): framed maximized window is not fullscreen, borderless is.
+  const autoHideMon={left:0,top:0,right:1920,bottom:1080,workLeft:0,workTop:0,workRight:1920,workBottom:1080};
+  const framedMax={visible:true,pid:42,className:'AppFrame',style:0x00CF0000,left:0,top:0,right:1920,bottom:1080};
+  assert.equal(isFullscreenApp({notificationState:0,foreground:framedMax,monitor:autoHideMon,ownPids:[10]}),false);
+  assert.equal(isFullscreenApp({notificationState:0,foreground:fullscreen,monitor:autoHideMon,ownPids:[10]}),true);
+});
+
+test('autoLedge enables autonomous hopping onto wide window ledges and back down',()=>{
+  const actor=new Patrol(singleFrame());
+  actor.setAutoLedge(true);
+  actor.platforms([{id:'win',top:340,left:120,right:1080}]);
+  let sawLedge=false,returnedToFloor=false,steps=0;
+  while(steps<60*600 && !(sawLedge && returnedToFloor)){
+    actor.update(1/60);
+    steps++;
+    if(actor.state==='sit_ledge' && actor.base && !actor.base.id.startsWith('floor/')) sawLedge=true;
+    if(sawLedge && actor.base?.id==='floor/1' && !actor.jump) returnedToFloor=true;
+  }
+  assert.ok(sawLedge,'autoLedge hops onto available wide window ledge');
+  assert.ok(returnedToFloor,'autoLedge hops back to taskbar after sitting');
+});
+
+test('wrapBubbleLines wraps up to two lines without overflow and resolveSkyTheme tracks time of day',()=>{
+  const fakeCtx={measureText:s=>({width:Array.from(s).length*14})};
+  assert.deepEqual(wrapBubbleLines(fakeCtx,'短句',140),['短句']);
+  const twoLines=wrapBubbleLines(fakeCtx,'这是一句超过单行宽度的温柔提醒哦',140,2);
+  assert.equal(twoLines.length,2);
+  assert.ok(twoLines.every(l=>fakeCtx.measureText(l).width<=140));
+  const clipped=wrapBubbleLines(fakeCtx,'这是一句非常非常长长到两行都塞不下的超长文本内容哈哈哈哈哈',112,2);
+  assert.equal(clipped.length,2);
+  assert.ok(clipped[1].endsWith('…'));
+  assert.ok(fakeCtx.measureText(clipped[1]).width<=112);
+
+  assert.equal(resolveSkyTheme('auto',6),'dawn');
+  assert.equal(resolveSkyTheme('auto',12),'day');
+  assert.equal(resolveSkyTheme('auto',18),'dusk');
+  assert.equal(resolveSkyTheme('auto',23),'night');
+  assert.equal(resolveSkyTheme('auto',2),'night');
+  assert.equal(resolveSkyTheme('night',12),'night');
+  assert.equal(resolveSkyTheme('dawn',23),'dawn');
+});
+
+test('WP4 desktop pulse propagates fullscreen DND, tray prefs and tray icon exists',async t=>{
+  const trayPng=fs.readFileSync(path.join(root,'assets','tray-icon.png'));
+  assert.ok(trayPng.subarray(0,8).equals(Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a])));
+  let fakeFullscreen=true;
+  let secret;
+  const dir=sandbox(t),desktop=path.join(dir,'desktop');
+  fs.mkdirSync(desktop);
+  const app=await startSidecar({
+    native:false,dir,desktop,watch:false,rpc:new AgyRPC({address:'',token:''}),
+    drivers:{
+      launch(config){
+        secret=config.token;
+        return {stop(){config.onExit();},ledges(){return [];},fullscreen(){return fakeFullscreen;},scale(){return 1.25;}};
+      }
+    }
+  });
+  t.after(()=>app.close());
+  const base='http://127.0.0.1:'+app.port;
+  const post=async(route,args={},status=200,auth=false)=>{
+    const res=await fetch(base+'/api/'+route,{method:'POST',headers:{'Content-Type':'application/json',
+      ...(auth?{Authorization:'Bearer '+secret}:{})},body:JSON.stringify(args)});
+    assert.equal(res.status,status,route);
+    return res.json();
+  };
+  await post('mode',{desktopPet:true});
+  const pulse1=await post('desktop/pulse',{display:'1',scale:1,count:0,hidden:false,shortcut:true,ready:true},200,true);
+  assert.equal(pulse1.fullscreen,true);
+  assert.equal(pulse1.dndFullscreen,true);
+  assert.equal(pulse1.scale,1.25);
+
+  await post('settings',{dndFullscreen:false,autoLedge:true,skyTheme:'dusk',muted:true});
+  const st=await post('status');
+  assert.deepEqual(st.petPrefs,{height:320,muted:true});
+  assert.deepEqual(st.desktopPrefs,{dndFullscreen:false,autoLedge:true,skyTheme:'dusk'});
+  const pulse2=await post('desktop/pulse',{display:'1',scale:1.25,count:0,hidden:false,shortcut:true,ready:true},200,true);
+  assert.equal(pulse2.fullscreen,false);
+  assert.equal(pulse2.dndFullscreen,false);
+  assert.equal(pulse2.muted,true);
 });
 

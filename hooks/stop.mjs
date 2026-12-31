@@ -1,16 +1,55 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { atomicWrite, validId } from '../lib/common.mjs';
-import { checkChain, prepareDir, redact } from '../lib/redactor.mjs';
+import { redact } from '../lib/redact_text.mjs';
 import { hook, hookDataDir, strictJSON } from './input.mjs';
+
+function validId(value) {
+  if (typeof value !== 'string' || !/^[a-zA-Z0-9._-]{1,128}$/.test(value) || value === '.' || value === '..')
+    throw new TypeError();
+  return value;
+}
+
+function verifyExisting(file, wantDir) {
+  const full = path.resolve(file);
+  const stat = fs.lstatSync(full, { throwIfNoEntry: false });
+  if (!stat) return null;
+  if (stat.isSymbolicLink()) throw new TypeError();
+  if (wantDir ? !stat.isDirectory() : (!stat.isFile() || stat.nlink !== 1)) throw new TypeError();
+  const real = fs.realpathSync.native(full);
+  if (process.platform === 'win32' ? real.toLowerCase() !== full.toLowerCase() : real !== full)
+    throw new TypeError();
+  return stat;
+}
+
+function prepareTicketsDir(dir) {
+  const full = path.resolve(dir);
+  fs.mkdirSync(full, { recursive: true, mode: 0o700 });
+  verifyExisting(full, true);
+  return full;
+}
+
+function atomicWrite(file, content) {
+  const tmp = `${file}.${process.pid}.${randomUUID()}.tmp`;
+  const fd = fs.openSync(tmp, 'wx', 0o600);
+  try {
+    fs.writeFileSync(fd, content);
+  } finally {
+    fs.closeSync(fd);
+  }
+  try {
+    fs.renameSync(tmp, file);
+  } catch (err) {
+    fs.rmSync(tmp, { force: true });
+    throw err;
+  }
+}
 
 function runtimePort(baseDir) {
   try {
     const file = path.join(baseDir, 'runtime.json');
-    if (!fs.existsSync(file)) return 0;
-    const stat = checkChain(file);
-    if (!stat?.isFile() || stat.size > 4096) return 0;
+    const stat = verifyExisting(file, false);
+    if (!stat || stat.size > 4096) return 0;
     const row = strictJSON(fs.readFileSync(file));
     const port = row?.port;
     return Number.isInteger(port) && port > 0 && port <= 65535 ? port : 0;
@@ -67,7 +106,7 @@ await hook('Stop', async row => {
     const rawInput = row.lastUserInput ?? row.last_user_input;
     const lastUserInput = typeof rawInput === 'string' && rawInput.length > 0
       ? redact(rawInput.slice(0, 1024)) : undefined;
-    const dir = prepareDir(path.join(baseDir, 'tickets'));
+    const dir = prepareTicketsDir(path.join(baseDir, 'tickets'));
     const ticket = {
       cid, time: Date.now(),
       ...(transcriptPath ? { transcriptPath } : {}),

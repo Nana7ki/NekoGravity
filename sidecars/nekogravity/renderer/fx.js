@@ -58,6 +58,36 @@ function drawCard(c,name) {
   c.fillText(label,-26,1);
 }
 
+export function wrapBubbleLines(ctx,text,maxWidth,maxLines=2) {
+  const source=String(text??'').replace(/\r?\n+/g,' ').trim();
+  if (!source) return [];
+  const limit=Math.max(40,maxWidth);
+  const chars=Array.from(source);
+  const lines=[];
+  let current='';
+  let i=0;
+  while (i<chars.length && lines.length<maxLines) {
+    const ch=chars[i];
+    const next=current+ch;
+    if (!current || ctx.measureText(next).width<=limit) {
+      current=next;
+      i++;
+    } else if (lines.length<maxLines-1) {
+      lines.push(current);
+      current='';
+    } else {
+      break;
+    }
+  }
+  if (current) lines.push(current);
+  if (i<chars.length && lines.length) {
+    const lastChars=Array.from(lines[lines.length-1]);
+    while (lastChars.length>1 && ctx.measureText(lastChars.join('')+'…').width>limit) lastChars.pop();
+    lines[lines.length-1]=lastChars.join('')+'…';
+  }
+  return lines;
+}
+
 export class Effects {
   particles=[];
   next=0;
@@ -124,22 +154,31 @@ export class Effects {
     const c=this.c;
     c.save();
     c.font='500 14px "Microsoft YaHei",sans-serif';
-    const w=Math.min(this.view.width-22,Math.ceil(c.measureText(this.text).width)+32);
-    let x=clamp(face.x+face.gap*1.6,10,this.view.width-w-10), y=clamp(face.top+10,12,this.view.height-56);
+    const maxOuter=Math.max(108,Math.min(268,this.view.width-22));
+    const lines=wrapBubbleLines(c,this.text,maxOuter-32,2);
+    if (!lines.length) { c.restore(); return; }
+    const textW=Math.max(...lines.map(line=>c.measureText(line).width));
+    const w=Math.min(maxOuter,Math.ceil(textW)+32);
+    const lineHeight=19;
+    const h=lines.length===1 ? 39 : 20+lines.length*lineHeight;
+    let x=clamp(face.x+face.gap*1.6,10,this.view.width-w-10);
+    let y=clamp(face.top+10,12,this.view.height-h-16);
     const safe=this.view.safeTopRight??this.safeTopRight??{width:106,height:66};
     const left=safe.left??safe.x??this.view.width-safe.width;
     const bottom=safe.bottom??(safe.y??safe.top??0)+safe.height;
     if (x+w+12>left && y<bottom+12) {
       if (left>=w+22) x=left-w-12;
-      else if (bottom+58<=this.view.height) y=bottom+12;
+      else if (bottom+h+18<=this.view.height) y=bottom+12;
       else { c.restore(); return; }
     }
     c.globalAlpha=clamp(this.duration*5);
     c.fillStyle='rgba(252,249,255,.97)'; c.shadowColor='#14123542'; c.shadowBlur=18; c.shadowOffsetY=5;
-    c.beginPath(); c.roundRect(x,y,w,39,16); c.fill(); c.shadowBlur=c.shadowOffsetY=0;
+    c.beginPath(); c.roundRect(x,y,w,h,16); c.fill(); c.shadowBlur=c.shadowOffsetY=0;
     const tx=clamp(face.x-x,14,w-23)+x;
-    c.beginPath(); c.moveTo(tx,y+37); c.lineTo(tx-3,y+46); c.lineTo(tx+13,y+37); c.fill();
-    c.fillStyle='#443561'; c.textBaseline='middle'; c.fillText(this.text,x+16,y+20,w-28);
+    c.beginPath(); c.moveTo(tx,y+h-2); c.lineTo(tx-3,y+h+7); c.lineTo(tx+13,y+h-2); c.fill();
+    c.fillStyle='#443561'; c.textBaseline='middle';
+    const startY=y+h/2-((lines.length-1)*lineHeight)/2;
+    lines.forEach((line,idx)=>c.fillText(line,x+16,startY+idx*lineHeight));
     c.restore();
   }
   render(p,face,dt) {

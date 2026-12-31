@@ -2,7 +2,7 @@ import { Rig } from '../renderer/rig.js';
 import { Behavior, POSES } from '../renderer/behavior.js';
 import { skipTap, taskTitle } from '../renderer/tap_lines.js';
 import { Effects } from '../renderer/fx.js';
-import { paintSky } from '../renderer/sky.js';
+import { paintSky, resolveSkyTheme, SKY_THEME_LABELS } from '../renderer/sky.js';
 
 const $ = id => document.getElementById(id);
 const all = selector => [...document.querySelectorAll(selector)];
@@ -59,6 +59,7 @@ const logs = { chat: [], work: [] }, drafts = { chat: '', work: '' };
 const loadedHistory = { chat: false, work: false };
 let historySeq = 0;
 let heightSaveTimer = null;
+let skyTheme = 'auto', renderedSkySlot = '';
 const native = !!window.sidecar?.fetch;
 
 function bytesToBase64(bytes) {
@@ -128,14 +129,13 @@ function mark(key, value) {
   for (const b of all('[data-' + key + ']')) b.setAttribute('aria-pressed', String(b.getAttribute('data-' + key) === value));
 }
 function say(text) {
-  // A short complete clause reads better than cutting off a name mid-bubble.
-  const limit = Math.max(9, Math.min(26, Math.floor((view.width - 56) / 14)));
+  // Allow 2 wrapped lines in Effects.bubble without compressing glyphs.
+  const limit = Math.max(18, Math.min(48, Math.floor((view.width - 56) / 14) * 2));
   const chars = [...text];
-  if (chars.length <= limit) return fx.say(text, 3);
+  if (chars.length <= limit) return fx.say(text, 3.4);
   const head = chars.slice(0, limit - 1).join('');
-  const clause = head.match(/^([^「」]*[。！？~])/u);
   const end = head.lastIndexOf('「') > head.lastIndexOf('」') ? '…」' : '…';
-  fx.say(clause?.[1]?.length >= 4 ? clause[1] : head + end, 3);
+  fx.say(head + end, 3.4);
 }
 function play(action, bubble, event) {
   if (!actor || (action !== 'walk' && !Object.hasOwn(POSES, action))) return;
@@ -149,6 +149,17 @@ function play(action, bubble, event) {
   }
   if (action === 'spit_proud' && event?.restoreHint) fx.say('');
   else if (bubble) say(bubble);
+}
+
+function paintStageSky() {
+  if (!view) return;
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  const resolved = paintSky($('sky'), view.width, view.height, dpr, skyTheme);
+  renderedSkySlot = skyTheme + ':' + resolved;
+  const label = SKY_THEME_LABELS[resolved] || '星夜';
+  $('skin').textContent = skyTheme === 'auto'
+    ? `外观 · 双子星 · 昼夜自动（${label}）`
+    : `外观 · 双子星 · ${label}`;
 }
 
 function resize() {
@@ -165,7 +176,7 @@ function resize() {
   else actor.resize(view);
   rig.resize(view, dpr);
   fx.resize(view, dpr);
-  paintSky($('sky'), width, height, dpr);
+  paintStageSky();
 }
 
 async function mount() {
@@ -432,6 +443,19 @@ async function appearance(state) {
     }
     if (typeof state.petPrefs.muted === 'boolean' && $('mute-bubbles')) {
       $('mute-bubbles').checked = state.petPrefs.muted;
+    }
+  }
+  if (state.desktopPrefs) {
+    if (typeof state.desktopPrefs.dndFullscreen === 'boolean' && $('dnd-fullscreen')) {
+      $('dnd-fullscreen').checked = state.desktopPrefs.dndFullscreen;
+    }
+    if (typeof state.desktopPrefs.autoLedge === 'boolean' && $('auto-ledge')) {
+      $('auto-ledge').checked = state.desktopPrefs.autoLedge;
+    }
+    if (typeof state.desktopPrefs.skyTheme === 'string' && state.desktopPrefs.skyTheme !== skyTheme) {
+      skyTheme = state.desktopPrefs.skyTheme;
+      mark('sky-theme', skyTheme);
+      paintStageSky();
     }
   }
   const memCount = state.memory?.count ?? 0;
@@ -804,6 +828,23 @@ bind($('mute-bubbles'), 'change', async () => {
   try { await api('settings', { muted }); }
   catch (error) { $('mute-bubbles').checked = !muted; throw error; }
 });
+bind($('dnd-fullscreen'), 'change', async () => {
+  const dndFullscreen = $('dnd-fullscreen').checked;
+  try { await api('settings', { dndFullscreen }); }
+  catch (error) { $('dnd-fullscreen').checked = !dndFullscreen; throw error; }
+});
+bind($('auto-ledge'), 'change', async () => {
+  const autoLedge = $('auto-ledge').checked;
+  try { await api('settings', { autoLedge }); }
+  catch (error) { $('auto-ledge').checked = !autoLedge; throw error; }
+});
+for (const b of all('[data-sky-theme]')) bind(b, 'click', async () => {
+  const next = b.dataset.skyTheme;
+  await api('settings', { skyTheme: next });
+  skyTheme = next;
+  mark('sky-theme', next);
+  paintStageSky();
+});
 $('pet-height')?.addEventListener('input', () => {
   const petHeight = Number($('pet-height').value);
   $('pet-height-val').textContent = petHeight + ' px';
@@ -827,6 +868,12 @@ mount().catch(() => { $('pose').textContent = '没能显示星米'; notice('星�
 refresh().catch(disconnected);
 loadChatHistory(part).catch(() => {});
 setInterval(() => refresh(false).catch(disconnected), 15000);
+setInterval(() => {
+  if (skyTheme === 'auto' && view) {
+    const slot = 'auto:' + resolveSkyTheme('auto');
+    if (slot !== renderedSkySlot) paintStageSky();
+  }
+}, 60000);
 
 let events, retry, subscription = 0;
 async function connectEvents() {

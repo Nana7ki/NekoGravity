@@ -123,6 +123,18 @@
         <label class="toggle"><input id="mute-bubbles" type="checkbox"> 静音气泡</label>
       </div>
       <input id="pet-height" class="pref-range" type="range" min="200" max="520" step="10" value="320" aria-label="桌宠体型大小">
+      <div class="row pref-line">
+        <label class="toggle"><input id="dnd-fullscreen" type="checkbox" checked> 全屏免打扰</label>
+        <label class="toggle"><input id="auto-ledge" type="checkbox"> 自主爬窗沿</label>
+      </div>
+      <div class="card-title sub-title">舞台天色</div>
+      <div id="sky-theme-group" class="seg" role="group" aria-label="舞台天色">
+        <button type="button" data-sky-theme="auto" aria-pressed="true">昼夜自动</button>
+        <button type="button" data-sky-theme="night">星夜</button>
+        <button type="button" data-sky-theme="dawn">晨曦</button>
+        <button type="button" data-sky-theme="day">晴昼</button>
+        <button type="button" data-sky-theme="dusk">晚霞</button>
+      </div>
     </div>
 
     <div id="memory" class="card">

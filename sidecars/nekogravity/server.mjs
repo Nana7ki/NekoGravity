@@ -36,6 +36,7 @@ const mcpAppRoutes = new Set(['/api/status','/api/chat','/api/chat/history','/ap
   '/api/vault/list','/api/vault/swallow','/api/vault/spit','/api/vault/purge','/api/memory/search','/api/memory/append',
   '/api/memory/correct','/api/memory/pin','/api/memory/delete','/api/memory/backup','/api/persona/set']);
 const ACTIVITY_LEVELS = new Set(['quiet','balanced','lively']);
+const SKY_THEMES = new Set(['auto','night','dawn','day','dusk']);
 const WORK_TTL_MS = 35000;
 const INTERNAL_CID_TTL_MS = 10 * 60 * 1000;
 
@@ -155,11 +156,15 @@ function service(dir,store,vault,rpc,drivers,options={}) {
   const settings = path.join(dir,'panel.json');
   const prefsFile = path.join(dir,'settings.json');
   let activityLevel = 'balanced', autoMemory = true, petHeight = 320, muted = false, chatModel = 'flash_lite';
+  let dndFullscreen = true, autoLedge = false, skyTheme = 'auto';
   const savePrefs = ()=>{
     const payload = {activityLevel,autoMemory};
     if (petHeight !== 320) payload.petHeight = petHeight;
     if (muted) payload.muted = muted;
     if (chatModel !== 'flash_lite') payload.chatModel = chatModel;
+    if (!dndFullscreen) payload.dndFullscreen = false;
+    if (autoLedge) payload.autoLedge = true;
+    if (skyTheme !== 'auto') payload.skyTheme = skyTheme;
     atomicWrite(prefsFile,JSON.stringify(payload));
   };
   // Old preferences described a placeholder. They must never trigger CDP or
@@ -177,6 +182,9 @@ function service(dir,store,vault,rpc,drivers,options={}) {
       if (Number.isInteger(saved.petHeight) && saved.petHeight>=200 && saved.petHeight<=520) petHeight=saved.petHeight;
       if (typeof saved.muted==='boolean') muted=saved.muted;
       if (typeof saved.chatModel==='string' && CHAT_MODELS.has(saved.chatModel)) chatModel=saved.chatModel;
+      if (typeof saved.dndFullscreen==='boolean') dndFullscreen=saved.dndFullscreen;
+      if (typeof saved.autoLedge==='boolean') autoLedge=saved.autoLedge;
+      if (typeof saved.skyTheme==='string' && SKY_THEMES.has(saved.skyTheme)) skyTheme=saved.skyTheme;
     }
   }
   const internalCids = new Map();
@@ -322,7 +330,8 @@ function service(dir,store,vault,rpc,drivers,options={}) {
     else if (changed && pollNative && nativeActivity.active) publish();
   }
   const clients = new Map(), tickets=new Map();
-  const live=new LiveRuntime({...drivers,dir,publish,snapshot,dispatch});
+  const live=new LiveRuntime({...drivers,dir,publish,snapshot,dispatch,
+    getPrefs:()=>({muted,dndFullscreen,autoLedge})});
   const pendingWrites=new Set(), pendingFiles=new Set();
   let watcher;
   function newFile(name) {
@@ -367,6 +376,7 @@ function service(dir,store,vault,rpc,drivers,options={}) {
       memory:store.status(p),vaultCount,latest,
       settings:{activityLevel,autoMemory},
       petPrefs:{height:petHeight,muted},
+      desktopPrefs:{dndFullscreen,autoLedge,skyTheme},
       chatModel,
       activity:act,
       liveContext:{
@@ -530,6 +540,18 @@ function service(dir,store,vault,rpc,drivers,options={}) {
         if (args.chatModel!==undefined) {
           if (typeof args.chatModel!=='string' || !CHAT_MODELS.has(args.chatModel)) throw new TypeError();
           if (chatModel!==args.chatModel) { chatModel=args.chatModel; dirty=true; }
+        }
+        if (args.dndFullscreen!==undefined) {
+          if (typeof args.dndFullscreen!=='boolean') throw new TypeError();
+          if (dndFullscreen!==args.dndFullscreen) { dndFullscreen=args.dndFullscreen; dirty=true; }
+        }
+        if (args.autoLedge!==undefined) {
+          if (typeof args.autoLedge!=='boolean') throw new TypeError();
+          if (autoLedge!==args.autoLedge) { autoLedge=args.autoLedge; dirty=true; }
+        }
+        if (args.skyTheme!==undefined) {
+          if (typeof args.skyTheme!=='string' || !SKY_THEMES.has(args.skyTheme)) throw new TypeError();
+          if (skyTheme!==args.skyTheme) { skyTheme=args.skyTheme; dirty=true; }
         }
         if (dirty) { savePrefs(); publish(); }
         return {activityLevel,autoMemory};

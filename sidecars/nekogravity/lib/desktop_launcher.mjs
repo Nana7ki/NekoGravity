@@ -68,7 +68,8 @@ export function launchDesktop({onExit,...config}) {
   if (!binary) throw new Error(setupHint);
   const {args,options}=launchSpec({...config,binary,scale:primaryScale()});
   const child=spawn(binary,args,options);
-  let probe, settled=false, done, reason;
+  let probe=child.pid ? createLedgeProbe([child.pid,process.pid]) : null;
+  let settled=false, done, reason;
   // Surface actionable errors only. Never forward arbitrary Chromium logs,
   // process arguments or local paths to the panel.
   child.stderr.on('data',chunk=>{
@@ -80,17 +81,27 @@ export function launchDesktop({onExit,...config}) {
     if (settled) return;
     settled=true;
     probe?.close();
+    probe=null;
     done();
     onExit(reason);
   }
   child.once('error',finish);
   child.once('close',finish);
   child.stdin?.on('error',()=>{});
+  const ensureProbe=()=>{
+    if (settled || !child.pid) return null;
+    probe??=createLedgeProbe([child.pid,process.pid]);
+    return probe;
+  };
   return {
     ledges() {
-      if (settled || !child.pid) return [];
-      probe??=createLedgeProbe([child.pid,process.pid]);
-      return probe.read();
+      return ensureProbe()?.read() ?? [];
+    },
+    fullscreen() {
+      return Boolean(ensureProbe()?.isFullscreen?.());
+    },
+    scale() {
+      return ensureProbe()?.getScale?.() ?? primaryScale();
     },
     async stop() {
       if (settled) return;

@@ -52,6 +52,8 @@ export class Patrol extends Behavior {
     this.base=floor(d);
     this.edges=[];
     this.activity='balanced';
+    this.autoLedge=false;
+    this.ledgeStayUntil=0;
     this.agyWorking=false;
     this.manualPose=null;
     this.manualHoldUntil=0;
@@ -116,6 +118,10 @@ export class Patrol extends Behavior {
     this.activity=next;
     if (this.state==='idle' && !this.walking) this.next=this.t+this.idleDelay();
     return true;
+  }
+  setAutoLedge(enabled) {
+    this.autoLedge=Boolean(enabled);
+    return this.autoLedge;
   }
   setAgyWorking(active) {
     this.agyWorking=Boolean(active);
@@ -267,7 +273,28 @@ export class Patrol extends Behavior {
       return;
     }
     const turn=this.turn++%8;
-    if (this.base && !this.base.id.startsWith('floor/')) { this.play('sit_ledge',Infinity); return; }
+    if (this.base && !this.base.id.startsWith('floor/')) {
+      if (this.autoLedge && this.ledgeStayUntil > 0 && this.t >= this.ledgeStayUntil) {
+        this.ledgeStayUntil=0;
+        const d=this.display;
+        this.hop(floor(d),clamp(this.x,d.left+140*this.view.scale,d.right-140*this.view.scale));
+        return;
+      }
+      this.play('sit_ledge',Infinity);
+      return;
+    }
+    if (this.autoLedge && (turn===2 || turn===6)) {
+      const s=this.view.scale, d=this.display;
+      const candidates=this.edges.filter(e=>e.screen===d.id && e.right-e.left>=280*s);
+      if (candidates.length) {
+        const picked=candidates[Math.floor(Math.random()*candidates.length)];
+        const span=Math.max(0,(picked.right-picked.left)-280*s);
+        const targetX=picked.left+140*s+Math.random()*span;
+        this.ledgeStayUntil=this.t+18+Math.random()*14;
+        this.hop(picked,targetX);
+        return;
+      }
+    }
     const p=this.profile;
     if (p.beats[turn]==='walk') {
       this.walk();
@@ -358,6 +385,8 @@ export class Patrol extends Behavior {
         this.play('curious_peek',3);
       } else if (!this.target && this.t>=this.next) this.play('idle');
     } else if (this.state==='idle' && !this.userBusy && (this.target || this.t>=this.next)) {
+      this.decide();
+    } else if (this.state==='sit_ledge' && this.autoLedge && !this.userBusy && this.ledgeStayUntil>0 && this.t>=this.ledgeStayUntil) {
       this.decide();
     }
   }
