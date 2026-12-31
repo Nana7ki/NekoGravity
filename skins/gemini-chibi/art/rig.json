@@ -39,15 +39,10 @@
       640
     ],
     "tail": null,
-    "blink": [
-      126,
-      82,
-      113,
-      74
-    ],
+    "blink": null,
     "tailRect": null,
     "noTail": true,
-    "noBlink": false,
+    "noBlink": true,
     "edge": null
   },
   "coaxed": {
@@ -103,20 +98,10 @@
         553
       ]
     ],
-    "blink": [
-      126,
-      79,
-      114,
-      81
-    ],
-    "tailRect": [
-      49,
-      433,
-      85,
-      124
-    ],
-    "noTail": false,
-    "noBlink": false,
+    "blink": null,
+    "tailRect": null,
+    "noTail": true,
+    "noBlink": true,
     "edge": null
   },
   "curious_peek": {
@@ -159,15 +144,10 @@
       640
     ],
     "tail": null,
-    "blink": [
-      127,
-      80,
-      113,
-      78
-    ],
+    "blink": null,
     "tailRect": null,
     "noTail": true,
-    "noBlink": false,
+    "noBlink": true,
     "edge": null
   },
   "dizzy": {
@@ -224,13 +204,8 @@
       ]
     ],
     "blink": null,
-    "tailRect": [
-      51,
-      433,
-      86,
-      124
-    ],
-    "noTail": false,
+    "tailRect": null,
+    "noTail": true,
     "noBlink": true,
     "edge": null
   },
@@ -287,20 +262,10 @@
         549
       ]
     ],
-    "blink": [
-      139,
-      80,
-      112,
-      77
-    ],
-    "tailRect": [
-      60,
-      433,
-      86,
-      124
-    ],
-    "noTail": false,
-    "noBlink": false,
+    "blink": null,
+    "tailRect": null,
+    "noTail": true,
+    "noBlink": true,
     "edge": null
   },
   "eating": {
@@ -389,15 +354,10 @@
       640
     ],
     "tail": null,
-    "blink": [
-      59,
-      154,
-      210,
-      153
-    ],
+    "blink": null,
     "tailRect": null,
     "noTail": true,
-    "noBlink": false,
+    "noBlink": true,
     "edge": "left"
   },
   "error_sweat": {
@@ -440,15 +400,10 @@
       640
     ],
     "tail": null,
-    "blink": [
-      137,
-      88,
-      110,
-      76
-    ],
+    "blink": null,
     "tailRect": null,
     "noTail": true,
-    "noBlink": false,
+    "noBlink": true,
     "edge": null
   },
   "feed_open": {
@@ -491,15 +446,10 @@
       640
     ],
     "tail": null,
-    "blink": [
-      139,
-      80,
-      112,
-      77
-    ],
+    "blink": null,
     "tailRect": null,
     "noTail": true,
-    "noBlink": false,
+    "noBlink": true,
     "edge": null
   },
   "happy": {
@@ -555,20 +505,10 @@
         308
       ]
     ],
-    "blink": [
-      166,
-      88,
-      119,
-      71
-    ],
-    "tailRect": [
-      297,
-      304,
-      128,
-      122
-    ],
-    "noTail": false,
-    "noBlink": false,
+    "blink": null,
+    "tailRect": null,
+    "noTail": true,
+    "noBlink": true,
     "edge": null
   },
   "idle": {
@@ -624,20 +564,10 @@
         549
       ]
     ],
-    "blink": [
-      140,
-      80,
-      110,
-      76
-    ],
-    "tailRect": [
-      60,
-      433,
-      86,
-      124
-    ],
-    "noTail": false,
-    "noBlink": false,
+    "blink": null,
+    "tailRect": null,
+    "noTail": true,
+    "noBlink": true,
     "edge": null
   },
   "idle_relaxed": {
@@ -693,20 +623,10 @@
         387
       ]
     ],
-    "blink": [
-      105,
-      85,
-      116,
-      74
-    ],
-    "tailRect": [
-      267,
-      384,
-      96,
-      118
-    ],
-    "noTail": false,
-    "noBlink": false,
+    "blink": null,
+    "tailRect": null,
+    "noTail": true,
+    "noBlink": true,
     "edge": null
   },
   "petting": {
@@ -763,13 +683,8 @@
       ]
     ],
     "blink": null,
-    "tailRect": [
-      60,
-      433,
-      86,
-      124
-    ],
-    "noTail": false,
+    "tailRect": null,
+    "noTail": true,
     "noBlink": true,
     "edge": null
   },
@@ -813,15 +728,10 @@
       640
     ],
     "tail": null,
-    "blink": [
-      113,
-      82,
-      114,
-      67
-    ],
+    "blink": null,
     "tailRect": null,
     "noTail": true,
-    "noBlink": false,
+    "noBlink": true,
     "edge": null
   },
   "shy": {
@@ -877,20 +787,10 @@
         556
       ]
     ],
-    "blink": [
-      118,
-      91,
-      119,
-      73
-    ],
-    "tailRect": [
-      47,
-      438,
-      88,
-      122
-    ],
-    "noTail": false,
-    "noBlink": false,
+    "blink": null,
+    "tailRect": null,
+    "noTail": true,
+    "noBlink": true,
     "edge": null
   },
   "sit_ledge": {
@@ -946,20 +846,10 @@
         552
       ]
     ],
-    "blink": [
-      154,
-      91,
-      126,
-      79
-    ],
-    "tailRect": [
-      264,
-      400,
-      79,
-      156
-    ],
-    "noTail": false,
-    "noBlink": false,
+    "blink": null,
+    "tailRect": null,
+    "noTail": true,
+    "noBlink": true,
     "edge": null
   },
   "sleeping": {
@@ -1062,13 +952,8 @@
       ]
     ],
     "blink": null,
-    "tailRect": [
-      60,
-      433,
-      86,
-      124
-    ],
-    "noTail": false,
+    "tailRect": null,
+    "noTail": true,
     "noBlink": true,
     "edge": null
   },
@@ -1112,15 +997,10 @@
       640
     ],
     "tail": null,
-    "blink": [
-      140,
-      80,
-      112,
-      77
-    ],
+    "blink": null,
     "tailRect": null,
     "noTail": true,
-    "noBlink": false,
+    "noBlink": true,
     "edge": null
   },
   "surprised": {
@@ -1176,20 +1056,10 @@
         557
       ]
     ],
-    "blink": [
-      136,
-      86,
-      112,
-      78
-    ],
-    "tailRect": [
-      19,
-      405,
-      125,
-      156
-    ],
-    "noTail": false,
-    "noBlink": false,
+    "blink": null,
+    "tailRect": null,
+    "noTail": true,
+    "noBlink": true,
     "edge": null
   },
   "thinking": {
@@ -1232,15 +1102,10 @@
       640
     ],
     "tail": null,
-    "blink": [
-      106,
-      92,
-      125,
-      81
-    ],
+    "blink": null,
     "tailRect": null,
     "noTail": true,
-    "noBlink": false,
+    "noBlink": true,
     "edge": null
   },
   "walk_a": {
@@ -1296,20 +1161,10 @@
         548
       ]
     ],
-    "blink": [
-      135,
-      80,
-      113,
-      77
-    ],
-    "tailRect": [
-      51,
-      432,
-      102,
-      121
-    ],
-    "noTail": false,
-    "noBlink": false,
+    "blink": null,
+    "tailRect": null,
+    "noTail": true,
+    "noBlink": true,
     "edge": null
   },
   "walk_b": {
@@ -1365,20 +1220,10 @@
         528
       ]
     ],
-    "blink": [
-      127,
-      84,
-      111,
-      73
-    ],
-    "tailRect": [
-      224,
-      403,
-      147,
-      129
-    ],
-    "noTail": false,
-    "noBlink": false,
+    "blink": null,
+    "tailRect": null,
+    "noTail": true,
+    "noBlink": true,
     "edge": null
   },
   "working": {
@@ -1434,20 +1279,10 @@
         553
       ]
     ],
-    "blink": [
-      137,
-      81,
-      112,
-      78
-    ],
-    "tailRect": [
-      59,
-      433,
-      85,
-      124
-    ],
-    "noTail": false,
-    "noBlink": false,
+    "blink": null,
+    "tailRect": null,
+    "noTail": true,
+    "noBlink": true,
     "edge": null
   }
 }

@@ -235,3 +235,52 @@ test('PNG text chunks are inspected even under compression', t=>{
   assert.equal(result.status,1);
   assert.match(result.stdout,/3 findings/);
 });
+
+test('WP5: installer rotates physical history snapshots to latest 3 across repeated upgrades', t=>{
+  const {source,history,invoke} = fixture(t);
+  invoke(['install']);
+  for (let i=1;i<=6;i++) {
+    write(path.join(source,'lib/a.mjs'),`// version ${i}`);
+    invoke(['install']);
+  }
+  const physical = fs.readdirSync(history).filter(name=>{
+    const dir = path.join(history,name);
+    return fs.statSync(dir).isDirectory() && fs.existsSync(path.join(dir,'original'));
+  });
+  assert.equal(physical.length,3,'physical backup snapshots rotate to keep latest 3');
+  assert.equal(invoke(['rollback']).installed,true);
+});
+
+test('WP5: ensure_desktop_runtime mirror fallback, lossless v1 art cleanup, and multi-Node CI matrix', async ()=>{
+  const {
+    CN_ELECTRON_MIRROR, CN_NPM_REGISTRY, parseMirrorArg, resolveInstallEnv, probeConnectivity
+  } = await import('../../tools/ensure_desktop_runtime.mjs');
+  assert.equal(parseMirrorArg(['--mirror=cn'],{}),'cn');
+  assert.equal(parseMirrorArg([],{NEKOGRAVITY_ELECTRON_MIRROR:'official'}),'official');
+  assert.equal(parseMirrorArg([],{}),'auto');
+
+  const autoFallback = resolveInstallEnv({PATH:'p',ELECTRON_RUN_AS_NODE:'1'},{mirrorMode:'auto',githubReachable:false});
+  assert.equal(autoFallback.useCnMirror,true);
+  assert.equal(autoFallback.env.ELECTRON_MIRROR,CN_ELECTRON_MIRROR);
+  assert.equal(autoFallback.env.npm_config_registry,CN_NPM_REGISTRY);
+  assert.equal(autoFallback.env.ELECTRON_RUN_AS_NODE,undefined);
+
+  const customMirror = resolveInstallEnv({ELECTRON_MIRROR:'https://example.invalid/e/'},{mirrorMode:'cn',githubReachable:false});
+  assert.equal(customMirror.useCnMirror,false);
+  assert.equal(customMirror.env.ELECTRON_MIRROR,'https://example.invalid/e/');
+
+  assert.equal(await probeConnectivity('https://example.invalid',100,async()=>({status:200})),true);
+  assert.equal(await probeConnectivity('https://example.invalid',100,async()=>{throw Error('timeout');}),false);
+
+  const artDir = path.join(root,'skins','gemini-chibi','art');
+  for (const legacy of ['blink','cut','tail','under']) {
+    assert.equal(fs.existsSync(path.join(artDir,legacy)),false,`deprecated v1 dir removed: ${legacy}`);
+  }
+  const webms = fs.readdirSync(path.join(root,'skins','gemini-chibi','art_webm')).filter(n=>n.endsWith('.webm'));
+  assert.equal(webms.length,20);
+
+  const ci = fs.readFileSync(path.join(root,'.github','workflows','ci.yml'),'utf8');
+  for (const token of ['windows-latest','ubuntu-latest','22.16.0','24','26','audit_public.py','release.py --runtime']) {
+    assert.ok(ci.includes(token),`CI workflow includes ${token}`);
+  }
+});

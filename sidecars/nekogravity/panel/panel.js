@@ -60,6 +60,7 @@ const loadedHistory = { chat: false, work: false };
 let historySeq = 0;
 let heightSaveTimer = null;
 let skyTheme = 'auto', renderedSkySlot = '';
+let runtimePrompted = false, wasInstallingRuntime = false;
 const native = !!window.sidecar?.fetch;
 
 function bytesToBase64(bytes) {
@@ -461,6 +462,7 @@ async function appearance(state) {
   const memCount = state.memory?.count ?? 0;
   $('memory-summary').textContent = `这里有 ${memCount} 条记事。打开自动记事后，星米也会从 AGY 对话里记下你的偏好。`;
 
+  if (state.desktopRuntime) renderRuntimeState(state.desktopRuntime);
   renderStatusHeader();
   renderContextHints();
   renderQuota(state.quota);
@@ -721,17 +723,61 @@ async function selectView(name) {
   if (activeView === 'prefs') await search();
 }
 
+function renderRuntimeState(rt) {
+  const installed = Boolean(rt?.installed);
+  const installing = Boolean(rt?.installing);
+  const progress = rt?.error || rt?.progress || '仅首次使用需要自动下载，零终端操作。';
+  if ($('pref-runtime-box')) {
+    $('pref-runtime-box').hidden = installed && !installing;
+    $('pref-runtime-text').textContent = installing ? progress : (rt?.error || '尚未安装可选的桌面运行时（支持国内镜像）');
+    $('pref-runtime-install').disabled = installing;
+    $('pref-runtime-install').textContent = installing ? '安装中…' : '一键安装桌面运行时';
+  }
+  if ($('runtime-setup')) {
+    const show = (runtimePrompted || installing) && !installed;
+    $('runtime-setup').hidden = !show;
+    $('runtime-progress').textContent = progress;
+    $('runtime-install-auto').disabled = installing;
+    $('runtime-install-cn').disabled = installing;
+    $('runtime-install-auto').textContent = installing ? '正在安装…' : '一键安装（自动选源）';
+  }
+  if (wasInstallingRuntime && !installing && installed) {
+    runtimePrompted = false;
+    notice('桌面运行时已就绪，正在召唤星米到桌面…');
+    setMode('desktop_pet').catch(disconnected);
+  }
+  wasInstallingRuntime = installing;
+}
+
+async function triggerRuntimeInstall(mirror = 'auto') {
+  runtimePrompted = true;
+  const rt = await api('runtime/install', { mirror });
+  renderRuntimeState(rt);
+}
+
 async function setMode(next) {
   const state = await api('mode', { desktopPet: next === 'desktop_pet' });
   await appearance(state);
-  if (state.message) notice(state.message.includes('NEKOGRAVITY_ELECTRON_PATH')
-    ? state.message : '星米先留在侧栏陪你。' + state.message);
+  if (state.message) {
+    if (next === 'desktop_pet' && /未找到 Electron|ensure_desktop_runtime/.test(state.message)) {
+      runtimePrompted = true;
+      renderRuntimeState(state.desktopRuntime || { installed: false, installing: false });
+      notice('还没安装桌面运行时，点一下「一键安装」就能自动装好~');
+      return;
+    }
+    notice(state.message.includes('NEKOGRAVITY_ELECTRON_PATH')
+      ? state.message : '星米先留在侧栏陪你。' + state.message);
+  }
 }
 
 for (const b of all('[data-nav]')) bind(b, 'click', () => selectView(b.dataset.nav));
 for (const b of all('[data-mode]')) bind(b, 'click', () => setMode(b.dataset.mode));
 bind($('desktop'), 'click', () => setMode(mode === 'desktop_pet' ? 'sidecar_panel' : 'desktop_pet'));
 bind($('btn-recall'), 'click', () => setMode('sidecar_panel'));
+bind($('runtime-close'), 'click', () => { runtimePrompted = false; $('runtime-setup').hidden = true; });
+bind($('runtime-install-auto'), 'click', () => triggerRuntimeInstall('auto'));
+bind($('runtime-install-cn'), 'click', () => triggerRuntimeInstall('cn'));
+bind($('pref-runtime-install'), 'click', () => triggerRuntimeInstall('auto'));
 
 for (const b of all('[data-part]')) bind(b, 'click', async () => {
   if (part === b.dataset.part) return;

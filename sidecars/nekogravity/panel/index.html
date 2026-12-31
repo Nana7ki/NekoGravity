@@ -39,6 +39,18 @@
       <button type="button" id="btn-recall" class="ghost-btn">叫回侧栏</button>
     </div>
 
+    <div id="runtime-setup" class="runtime-banner" hidden>
+      <div class="runtime-head">
+        <strong>开启全桌面悬浮需要 Electron 桌面运行时</strong>
+        <button type="button" id="runtime-close" class="ghost-btn">先不用</button>
+      </div>
+      <p id="runtime-progress" class="hint">仅首次使用需要自动下载，零终端操作。</p>
+      <div class="row">
+        <button type="button" id="runtime-install-auto" class="primary">一键安装（自动选源）</button>
+        <button type="button" id="runtime-install-cn" class="ghost-btn">国内镜像加速安装</button>
+      </div>
+    </div>
+
     <div id="stage" aria-label="星米互动舞台">
       <canvas id="sky"></canvas>
       <div id="shadow"></div>
@@ -103,6 +115,10 @@
         <button type="button" data-mode="desktop_pet" aria-pressed="false">全桌面悬浮</button>
       </div>
       <p id="mode-hint" class="hint">在桌面上，按 Ctrl + Alt + N 隐藏或唤回星米。右键点她可以选动作，也能叫她回侧栏。</p>
+      <div id="pref-runtime-box" class="runtime-inline" hidden>
+        <span id="pref-runtime-text" class="hint">尚未安装可选的桌面运行时</span>
+        <button type="button" id="pref-runtime-install" class="ghost-btn">一键安装桌面运行时</button>
+      </div>
     </div>
 
     <div class="card">

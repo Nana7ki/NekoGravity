@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import http from 'node:http';
+import { spawn } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { parseArgs } from 'node:util';
@@ -16,6 +17,7 @@ import { defaultAgyRoot, detectAgyActivity, readLiveAgyContext } from '../../lib
 import { DesktopWatcher } from '../../lib/desktop_watcher.mjs';
 import { invoke, tools } from '../../lib/tools.mjs';
 import { LiveRuntime, modes, requestedMode } from './lib/live_runtime.mjs';
+import { findElectron } from './lib/desktop_launcher.mjs';
 import { fileOperation } from './lib/vault_worker.mjs';
 import { serveMedia, safeTarget } from './lib/media_serve.mjs';
 
@@ -26,12 +28,12 @@ const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charse
   '.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.webp':'image/webp','.png':'image/png'};
 const readonly = new Set(['/api/status','/api/memory/search','/api/memory/timeline','/api/memory/status',
   '/api/vault/list','/api/persona/get','/api/pet/state','/api/quota','/api/settings',
-  '/api/chat/history',
+  '/api/chat/history','/api/runtime/status',
   '/api/agy/memory/status','/api/agy/memory/search','/api/agy/memory/artifacts']);
 const toolPaths = new Map(tools.map(t=>['/api/'+t.name.replaceAll('_','/'),t.name]));
 const routes = new Set([...readonly,...toolPaths.keys(),'/api/memory/backup','/api/persona/set',
   '/api/vault/swallow','/api/vault/spit','/api/vault/purge','/api/chat','/api/chat/clear','/api/skin','/api/mode','/api/events-ticket',
-  '/api/agy/memory/sync','/api/agy/memory/import','/api/pet/interact']);
+  '/api/runtime/install','/api/agy/memory/sync','/api/agy/memory/import','/api/pet/interact']);
 const mcpAppRoutes = new Set(['/api/status','/api/chat','/api/chat/history','/api/chat/clear','/api/pet/interact','/api/mode','/api/settings',
   '/api/vault/list','/api/vault/swallow','/api/vault/spit','/api/vault/purge','/api/memory/search','/api/memory/append',
   '/api/memory/correct','/api/memory/pin','/api/memory/delete','/api/memory/backup','/api/persona/set']);
@@ -45,7 +47,7 @@ function asset(url) {
   if (/^\/desktop\/(?:desktop_pet\.html|(?:desktop_pet|patrol|companion)\.js)$/.test(url)) return path.join(here,url);
   if (/^\/panel\/(?:index\.html|panel\.css|panel\.js)$|^\/renderer\/(?:rig|video_rig|springs|behavior|tap_lines|fx|sky)\.js$/.test(url))
     return path.join(here,url);
-  if (/^\/skins\/gemini-chibi\/(?:skin\.json|art\/(?:rig\.json|(?:(?:blink|under|tail|cut)\/)?(?:[a-z_]+|walk_[1-4])\.webp))$/.test(url))
+  if (/^\/skins\/gemini-chibi\/(?:skin\.json|art\/(?:rig\.json|(?:[a-z_]+|walk_[1-4])\.webp))$/.test(url))
     return path.join(root,url);
 }
 function serveFile(file,req,res) {
@@ -332,6 +334,83 @@ function service(dir,store,vault,rpc,drivers,options={}) {
   const clients = new Map(), tickets=new Map();
   const live=new LiveRuntime({...drivers,dir,publish,snapshot,dispatch,
     getPrefs:()=>({muted,dndFullscreen,autoLedge})});
+  const runtimeInstall={installing:false,progress:'',error:'',child:null};
+  const checkRuntime=typeof options.findRuntime==='function' ? options.findRuntime : ()=>Boolean(findElectron());
+  function runtimeState() {
+    const installed=Boolean(checkRuntime());
+    return {
+      installed,
+      installing:runtimeInstall.installing,
+      progress:runtimeInstall.progress || (installed ? 'Electron 已就绪。' : ''),
+      error:runtimeInstall.error,
+    };
+  }
+  function startRuntimeInstall(mirror='auto') {
+    const mode=['auto','cn','official'].includes(mirror) ? mirror : 'auto';
+    if (checkRuntime()) {
+      runtimeInstall.installing=false;
+      runtimeInstall.error='';
+      runtimeInstall.progress='Electron 已就绪。';
+      publish();
+      return runtimeState();
+    }
+    if (runtimeInstall.installing) return runtimeState();
+    runtimeInstall.installing=true;
+    runtimeInstall.error='';
+    runtimeInstall.progress=mode==='cn' ? '正在使用国内镜像准备安装…' : '正在准备安装桌面运行时…';
+    publish();
+    const onLine=text=>{
+      const clean=redact(String(text||'').trim()).slice(0,180);
+      if (clean) {
+        runtimeInstall.progress=clean;
+        publish();
+      }
+    };
+    const finish=(ok,errMsg='')=>{
+      runtimeInstall.installing=false;
+      runtimeInstall.child=null;
+      if (ok && checkRuntime()) {
+        runtimeInstall.error='';
+        runtimeInstall.progress='桌面运行时安装完成，现在可以开启全桌面悬浮啦！';
+      } else {
+        runtimeInstall.error=redact(errMsg || '安装未完成，请检查网络后重试（可切换国内镜像）。').slice(0,180);
+      }
+      publish();
+    };
+    if (typeof options.runtimeInstaller==='function') {
+      Promise.resolve(options.runtimeInstaller({mirror:mode,onLine}))
+        .then(res=>finish(res!==false,res?.error))
+        .catch(err=>finish(false,err?.message));
+      return runtimeState();
+    }
+    const script=path.join(root,'tools','ensure_desktop_runtime.mjs');
+    const child=spawn(process.execPath,[script,'--mirror='+mode],{
+      cwd:root,windowsHide:true,shell:false,stdio:['ignore','pipe','pipe'],
+      env:{...process.env,NEKOGRAVITY_DATA_DIR:dir},
+    });
+    runtimeInstall.child=child;
+    let lastErr='';
+    const bindLines=(stream,isErr)=>{
+      let buf='';
+      stream?.setEncoding('utf8');
+      stream?.on('data',chunk=>{
+        buf+=chunk;
+        let idx;
+        while ((idx=buf.indexOf('\n'))!==-1) {
+          const line=buf.slice(0,idx).trim();
+          buf=buf.slice(idx+1);
+          if (!line) continue;
+          if (isErr) lastErr=line;
+          onLine(line);
+        }
+      });
+    };
+    bindLines(child.stdout,false);
+    bindLines(child.stderr,true);
+    child.on('error',err=>finish(false,err?.message));
+    child.on('close',code=>finish(code===0,lastErr));
+    return runtimeState();
+  }
   const pendingWrites=new Set(), pendingFiles=new Set();
   let watcher;
   function newFile(name) {
@@ -377,6 +456,7 @@ function service(dir,store,vault,rpc,drivers,options={}) {
       settings:{activityLevel,autoMemory},
       petPrefs:{height:petHeight,muted},
       desktopPrefs:{dndFullscreen,autoLedge,skyTheme},
+      desktopRuntime:runtimeState(),
       chatModel,
       activity:act,
       liveContext:{
@@ -590,13 +670,21 @@ function service(dir,store,vault,rpc,drivers,options={}) {
       case '/api/mode':
         await live.set(requestedMode(args));
         return snapshot(p);
+      case '/api/runtime/status':
+        return runtimeState();
+      case '/api/runtime/install':
+        if (desktop) throw new TypeError();
+        return startRuntimeInstall(args.mirror);
       default: throw new TypeError();
     }
   }
   return {dispatch,express,clients,publish,live,events,refresh,tickActivity,isInternalCid,registerInternalCid,
     getSettings(){ return {activityLevel,autoMemory,chatModel}; },
     watchDesktop(){ return watcher=new DesktopWatcher(vault.desktop,newFile); },
-    async finish(){ await Promise.allSettled([...pendingWrites]); }};
+    async finish(){
+      try { if (runtimeInstall.child && runtimeInstall.child.exitCode===null) runtimeInstall.child.kill(); } catch {}
+      await Promise.allSettled([...pendingWrites]);
+    }};
 }
 
 function handler(core,bridgeOnly,media,mcpToken) {
@@ -676,7 +764,8 @@ export async function mountNative(SidecarApp,dispatch,events,media) {
 export async function startSidecar({dir=dataDir(),port=0,desktop=path.join(os.homedir(),'Desktop'),
   native=!!process.env.ANTIGRAVITY_SIDECAR_WEB_PORT,watch=true,rpc=new AgyRPC(),
   loadSdk=()=>import('sidecar_sdk'),drivers,fixturesDir=process.env.NEKOGRAVITY_FIXTURES_DIR,
-  agyRoot,pollNative,longWorkMs,minWorkMs,announceCooldownMs,doneCooldownMs}={}) {
+  agyRoot,pollNative,longWorkMs,minWorkMs,announceCooldownMs,doneCooldownMs,
+  findRuntime,runtimeInstaller}={}) {
   dir = prepareDir(dir);
   const lock = path.join(dir,'writer.lock');
   checkChain(lock,true);
@@ -710,7 +799,7 @@ export async function startSidecar({dir=dataDir(),port=0,desktop=path.join(os.ho
     try { vault.purgeReturned(7 * 24 * 3600 * 1000); } catch { /* best-effort startup purge */ }
     const shouldPollNative = pollNative !== undefined ? Boolean(pollNative) : (watch !== false || agyRoot !== undefined);
     core = service(dir,store,vault,rpc,drivers,{agyRoot,pollNative:shouldPollNative,
-      longWorkMs,minWorkMs,announceCooldownMs,doneCooldownMs});
+      longWorkMs,minWorkMs,announceCooldownMs,doneCooldownMs,findRuntime,runtimeInstaller});
     core.tickActivity();
     const tickets = prepareDir(path.join(dir,'tickets'));
     const ticketFailures = new Map();

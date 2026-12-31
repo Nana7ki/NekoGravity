@@ -54,12 +54,10 @@ export async function overlaySource() {
   const dir=path.resolve(here,'../../skins/gemini-chibi/art');
   const manifest=JSON.parse(await readFile(path.join(dir,'rig.json'),'utf8'));
   const images={};
-  for (const [pose,info] of Object.entries(manifest)) {
+  for (const pose of Object.keys(manifest)) {
     if (!/^(?:[a-z_]+|walk_[1-4])$/.test(pose)) throw Error('无效的动作名');
-    for (const prefix of ['',...(info.blink?['blink/']:[]),...(info.tailRect?['tail/','cut/','under/']:[])]) {
-      const file=prefix+pose+'.webp';
-      images[file]=await readFile(path.join(dir,file),'base64');
-    }
+    const file=pose+'.webp';
+    images[file]=await readFile(path.join(dir,file),'base64');
   }
   return code+'return ('+bootstrap.toString()+')(modules["desktop/companion.js"],'+
     JSON.stringify({manifest,images})+');})()';

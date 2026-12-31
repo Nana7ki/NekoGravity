@@ -672,3 +672,36 @@ test('WP4 desktop pulse propagates fullscreen DND, tray prefs and tray icon exis
   assert.equal(pulse2.muted,true);
 });
 
+test('WP5 sidecar one-click runtime installer reports progress, deduplicates, and marks installed',async t=>{
+  let installed=false, runs=0, finishInstall;
+  const dir=sandbox(t),desktop=path.join(dir,'desktop');
+  fs.mkdirSync(desktop);
+  const app=await startSidecar({
+    native:false,dir,desktop,watch:false,rpc:new AgyRPC({address:'',token:''}),
+    findRuntime:()=>installed,
+    runtimeInstaller:({mirror,onLine})=>new Promise(resolve=>{
+      runs++;
+      onLine(`[2/3] mirror=${mirror}`);
+      finishInstall=()=>{ installed=true; resolve(true); };
+    }),
+  });
+  t.after(()=>app.close());
+  const base='http://127.0.0.1:'+app.port;
+  const post=async(route,args={})=>{
+    const res=await fetch(base+'/api/'+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(args)});
+    assert.equal(res.status,200,route);
+    return res.json();
+  };
+  assert.equal((await post('runtime/status')).installed,false);
+  const first=await post('runtime/install',{mirror:'cn'});
+  assert.equal(first.installing,true);
+  const dup=await post('runtime/install',{mirror:'cn'});
+  assert.equal(dup.installing,true);
+  assert.equal(runs,1);
+  finishInstall();
+  await delay(20);
+  const done=await post('runtime/status');
+  assert.equal(done.installed,true);
+  assert.equal(done.installing,false);
+});
+

@@ -302,11 +302,45 @@ function replace(history,target,before,src,after,action) {
     check(equal(inventory(target),after),'installation verification failed');
     writeJson(path.join(history,'latest.json'),{id});
     fs.unlinkSync(marker);
+    pruneHistory(history,id);
     return id;
   } catch (error) {
     recover(history,target);
     throw error;
   }
+}
+
+const HISTORY_PHYSICAL_KEEP = 3;
+
+function pruneHistory(history, latestId) {
+  try {
+    const physical = [];
+    for (const name of fs.readdirSync(history)) {
+      if (!/^[a-zA-Z0-9_-]{1,64}$/.test(name)) continue;
+      const dir = path.join(history, name);
+      const st = inspect(dir);
+      if (!st?.isDirectory()) continue;
+      const mf = path.join(dir, 'manifest.json');
+      if (!inspect(mf)?.isFile()) continue;
+      const orig = path.join(dir, 'original');
+      if (!inspect(orig)?.isDirectory()) continue;
+      let ts = st.mtimeMs;
+      try {
+        const info = readJson(mf);
+        const parsed = Date.parse(info.at || '');
+        if (Number.isFinite(parsed)) ts = parsed;
+      } catch { /* fallback to mtime */ }
+      physical.push({ name, dir, ts });
+    }
+    physical.sort((a, b) => b.ts - a.ts || b.name.localeCompare(a.name));
+    const keep = new Set([latestId]);
+    for (const item of physical) {
+      if (keep.size < HISTORY_PHYSICAL_KEEP) keep.add(item.name);
+    }
+    for (const item of physical) {
+      if (!keep.has(item.name)) fs.rmSync(item.dir, { recursive: true, force: true });
+    }
+  } catch { /* best-effort history rotation */ }
 }
 
 function checkNodeRuntime() {

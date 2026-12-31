@@ -257,10 +257,46 @@ def operate(action, target_dir=None, *, dry_run=False, snapshot=None):
                 os.rename(stage, target)
             atomic_write(history / "latest.json", dumps(dict(id=key)).encode())
             marker.unlink()
+            prune_history(history, key)
         except OSError:
             restore_interrupted(history, target)
             raise
         return plan | dict(changed=True, installed=target.is_dir(), backup_id=key, file_count=len(after))
+
+
+HISTORY_PHYSICAL_KEEP = 3
+
+
+def prune_history(history: Path, latest_id: str):
+    try:
+        physical = []
+        for entry in history.iterdir():
+            if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", entry.name):
+                continue
+            if not entry.is_dir() or entry.is_symlink() or entry.is_junction():
+                continue
+            mf = entry / "manifest.json"
+            orig = entry / "original"
+            if not mf.is_file() or not orig.is_dir():
+                continue
+            ts = entry.stat().st_mtime
+            try:
+                info = strict_json(mf.read_bytes())
+                parsed = datetime.datetime.fromisoformat(str(info.get("at", "")).replace("Z", "+00:00"))
+                ts = parsed.timestamp()
+            except Exception:
+                pass
+            physical.append((ts, entry.name, entry))
+        physical.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        keep = {latest_id}
+        for _, name, _ in physical:
+            if len(keep) < HISTORY_PHYSICAL_KEEP:
+                keep.add(name)
+        for _, name, entry in physical:
+            if name not in keep:
+                shutil.rmtree(entry, ignore_errors=True)
+    except Exception:
+        pass
 
 
 def main(argv=None):
