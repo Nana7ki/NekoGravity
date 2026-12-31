@@ -11,7 +11,7 @@ const css=`
 * {box-sizing:border-box}
 [hidden] {display:none!important}
 canvas {position:absolute;top:0;left:0;pointer-events:none}
-.actor {width:100%;height:100%;touch-action:none;cursor:grab}
+.actor {touch-action:none;cursor:grab;will-change:transform}
 .actor.glow {filter:drop-shadow(0 0 9px #fff49a) drop-shadow(0 0 12px #aaf6ff)}
 .glass {position:absolute;pointer-events:auto;max-width:calc(100% - 12px);border:1px solid #fff;
   border-radius:17px;background:linear-gradient(126deg,#fffbfff7,#edf0ffd9);
@@ -86,7 +86,8 @@ export async function mountCompanion({rpc,frame=viewport(),host,assets,mediaBase
   const rig=new Rig(canvas,{mediaBase}),fx=new Effects(particles);
   try { await rig.load(new URL('/skins/gemini-chibi/',location.href),{assets}); }
   catch (err) { rig.dispose(); throw err; }
-  let actor,face,raf,last=performance.now(),cursorX=-1,cursorY=-1,interactive,screenId;
+  let actor,face,raf=null,last=performance.now(),cursorX=-1,cursorY=-1,interactive,screenId;
+  let actorOrigin={x:0,y:0},actorView={width:1,height:1,scale:1,videoScale:1};
   let partition='chat',petId,latest,offerId,move=false,muted=false,expires=0,care=Date.now()+45*60000;
   let reported=false,dragTimer,lastTouch=0,alive=true,heightSaveTimer=null,careIndex=0;
   let latestActivity={active:false,runningCount:0,source:'idle',sessions:[]};
@@ -304,6 +305,7 @@ export async function mountCompanion({rpc,frame=viewport(),host,assets,mediaBase
     height=clamped;
     if (actor) {
       actor.setHeight(height);
+      resizeActor();
       resizeEffects();
     }
     if (heightSlider) heightSlider.value=String(height);
@@ -404,6 +406,15 @@ export async function mountCompanion({rpc,frame=viewport(),host,assets,mediaBase
   // On Windows the window and the view already share physical coordinates.
   // Only the embedded AGY overlay uses a browser backing-store multiplier.
   const pixelRatio=()=>host ? 1 : window.devicePixelRatio||1;
+  function resizeActor() {
+    if (!actor) return;
+    const s=frame.scale;
+    const w=Math.min(frame.bounds.width,Math.ceil(Math.max(actor.height*1.25,380)*s)+64);
+    const h=Math.min(frame.bounds.height,Math.ceil(Math.max(actor.height*1.6,500)*s)+64);
+    actorView={width:w,height:h,scale:actor.view.scale,videoScale:actor.view.videoScale};
+    rig.resize(actorView,pixelRatio());
+    Object.assign(canvas.style,{width:w+'px',height:h+'px'});
+  }
   function resizeEffects() {
     const w=Math.min(frame.bounds.width,Math.ceil(510*frame.scale));
     const h=Math.min(frame.bounds.height,Math.ceil((actor.height+220)*frame.scale));
@@ -415,7 +426,7 @@ export async function mountCompanion({rpc,frame=viewport(),host,assets,mediaBase
       if (actor) releasePointer();
       frame=f;
       actor=new Patrol(f,rig.manifest,height);
-      rig.resize(actor.view,pixelRatio());
+      resizeActor();
       resizeEffects();
       for (const el of zones) el.style.transform='scale('+Math.max(1,f.scale)+')';
     }
@@ -486,9 +497,10 @@ export async function mountCompanion({rpc,frame=viewport(),host,assets,mediaBase
   function hit(x,y) {
     const r=rig.surface.rect;
     if (!face || !r || hidden || document.hidden || rig.surface.captured) return false;
+    const lx=x-actorOrigin.x,ly=y-actorOrigin.y;
     // The committed rectangle includes anchor offsets and signed mirror width.
-    return x>=Math.min(r.left,r.left+r.width) && x<=Math.max(r.left,r.left+r.width) &&
-      y>=r.top && y<r.top+r.height && rig.opaqueAt(x,y);
+    return lx>=Math.min(r.left,r.left+r.width) && lx<=Math.max(r.left,r.left+r.width) &&
+      ly>=r.top && ly<r.top+r.height && rig.opaqueAt(lx,ly);
   }
   function updatePointer(release=false) {
     const enabled=alive && !hidden && !document.hidden && !release;
@@ -547,15 +559,25 @@ export async function mountCompanion({rpc,frame=viewport(),host,assets,mediaBase
     }
   }
   canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=releasePointer;
+  function stopLoop() {
+    if (raf!=null) { cancelAnimationFrame(raf); raf=null; }
+  }
+  function scheduleTick() {
+    if (!alive || hidden || document.hidden || raf!=null) return;
+    raf=requestAnimationFrame(tick);
+  }
   function visibility(value) {
     hidden=value;
-    if (hidden) {
+    const paused=hidden || document.hidden;
+    if (paused) {
       cursorX=cursorY=-1;
       releasePointer();
       releaseDrop();
+      stopLoop();
     }
-    rig.setPaused(hidden);
+    rig.setPaused(paused);
     last=performance.now();
+    if (!paused) scheduleTick();
   }
   listen(document,'visibilitychange',()=>visibility(document.hidden));
   listen(window,'blur',()=>{ if (captureId!=null) releasePointer(); });
@@ -621,7 +643,7 @@ export async function mountCompanion({rpc,frame=viewport(),host,assets,mediaBase
   },true);
   function render(now) {
     if (hidden || document.hidden) {
-      raf=requestAnimationFrame(tick);
+      stopLoop();
       return;
     }
     const dt=Math.max(0,Math.min(.1,(now-last)/1000));
@@ -632,8 +654,43 @@ export async function mountCompanion({rpc,frame=viewport(),host,assets,mediaBase
       rig.surface.stats.activeClip!=='walk';
     actor.paused=!form.hidden || !menu.hidden || waiting;
     const pose=actor.update(dt);
-    face=rig.render(pose);
-    if (!face) { raf=requestAnimationFrame(tick); return; }
+    const aw=actorView.width,ah=actorView.height;
+    const focusX=pose.grip ? pose.grip.x : (pose.dock ? (pose.dockX ?? pose.x) : pose.x);
+    const focusTop=pose.grip ? pose.grip.y-ah*.25 : (pose.seatY!=null ? pose.seatY-ah*.65 : pose.y-ah*.88);
+    const nextX=Math.round(clamp(focusX-aw/2,0,Math.max(0,frame.bounds.width-aw)));
+    const nextY=Math.round(clamp(focusTop,0,Math.max(0,frame.bounds.height-ah)));
+    if (nextX!==actorOrigin.x || nextY!==actorOrigin.y) {
+      const dx=actorOrigin.x-nextX,dy=actorOrigin.y-nextY;
+      const tr=rig.surface.transition;
+      if (tr) {
+        if (tr.prevRect) tr.prevRect={...tr.prevRect,left:tr.prevRect.left+dx,top:tr.prevRect.top+dy};
+        tr.prevX+=dx; tr.prevY+=dy;
+      }
+      if (rig.surface.lastP) {
+        rig.surface.lastP={...rig.surface.lastP,x:rig.surface.lastP.x+dx,y:rig.surface.lastP.y+dy};
+      }
+      actorOrigin={x:nextX,y:nextY};
+      canvas.style.transform=`translate3d(${nextX}px,${nextY}px,0)`;
+    }
+    const localPose={
+      ...pose,
+      x:pose.x-nextX,
+      y:pose.y-nextY,
+      ...(pose.grip?{grip:{x:pose.grip.x-nextX,y:pose.grip.y-nextY}}:{}),
+      ...(pose.seatY!=null?{seatY:pose.seatY-nextY}:{}),
+      ...(pose.dockX!=null?{dockX:pose.dockX-nextX}:{}),
+      ...(pose.dockY!=null?{dockY:pose.dockY-nextY}:{}),
+    };
+    const localFace=rig.render(localPose);
+    if (!localFace) { scheduleTick(); return; }
+    face={
+      ...localFace,
+      x:localFace.x+nextX,
+      y:localFace.y+nextY,
+      top:localFace.top+nextY,
+      mouth:{x:localFace.mouth.x+nextX,y:localFace.mouth.y+nextY},
+      seat:localFace.seat?{x:localFace.seat.x+nextX,y:localFace.seat.y+nextY}:localFace.seat,
+    };
     const d=actor.display,s=frame.scale;
     if (host && (screenId!==d.id || clip!==rig.surface.stats.activeClip || now-sampleStart>=250)) {
       const stats=rig.getStats();
@@ -642,11 +699,11 @@ export async function mountCompanion({rpc,frame=viewport(),host,assets,mediaBase
       screenId=d.id;
       const {left,top,width,height}=rig.surface.rect;
       host.active(screenId,{...stats,engine:rig.mode,requestId:rig.video?.requestId,
-        rect:{left,top,width,height},canvasWidth:canvas.width,canvasHeight:canvas.height,
+        rect:{left:left+nextX,top:top+nextY,width,height},canvasWidth:canvas.width,canvasHeight:canvas.height,
         logicalHeight:actor.height});
     }
     const left=Math.round(face.x-fx.view.width/2),top=Math.round((face.top+pose.y-fx.view.height)/2);
-    particles.style.transform='translate('+left+'px,'+top+'px)';
+    particles.style.transform=`translate3d(${left}px,${top}px,0)`;
     fx.render({...pose,y:pose.y-top},{x:face.x-left,y:face.y-top,gap:face.gap,top:face.top-top,
       mouth:{x:face.mouth.x-left,y:face.mouth.y-top}},dt);
     if (Date.now()>care && !actor.paused && !actor.pointer && !actor.feeding) {
@@ -666,9 +723,10 @@ export async function mountCompanion({rpc,frame=viewport(),host,assets,mediaBase
     place(bubble,side,face.y-(form.hidden?75:165)*s,d);
     place(offer,face.x-93*s,face.top-112*s,d);
     updatePointer();
-    raf=requestAnimationFrame(tick);
+    scheduleTick();
   }
   function tick(now) {
+    raf=null;
     if (!alive) return;
     if (!node.isConnected) return dispose();
     try { render(now); }
@@ -684,7 +742,7 @@ export async function mountCompanion({rpc,frame=viewport(),host,assets,mediaBase
     abort.abort();
     clearTimeout(dragTimer);
     clearTimeout(heightSaveTimer);
-    cancelAnimationFrame(raf);
+    stopLoop();
     node.remove();
     rig.dispose();
   }

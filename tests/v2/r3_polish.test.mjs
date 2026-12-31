@@ -239,7 +239,7 @@ test('/api/settings persists activityLevel and autoMemory across sidecar restart
   assert.deepEqual((await post('status')).settings,{activityLevel:'lively',autoMemory:true});
 });
 
-test('hooks.json registers memory and activity hook groups',()=>{
+test('hooks.json registers memory and single-process stop + pre-use activity hook groups',()=>{
   const config=JSON.parse(fs.readFileSync(path.join(root,'hooks.json'),'utf8'));
   assert.deepEqual(config['nekogravity-memory'],{
     SessionStart:[{type:'command',command:'node hooks/session_start.mjs',timeout:5}],
@@ -248,8 +248,8 @@ test('hooks.json registers memory and activity hook groups',()=>{
   assert.deepEqual(config['nekogravity-activity'],{
     PreInvocation:[{type:'command',command:'node hooks/activity.mjs --phase work',timeout:3}],
     PreToolUse:[{matcher:'.*',hooks:[{type:'command',command:'node hooks/activity.mjs --phase work',timeout:3}]}],
-    Stop:[{type:'command',command:'node hooks/activity.mjs --phase idle',timeout:3}],
   });
+  assert.equal(config['nekogravity-activity-keepalive'],undefined);
 });
 
 test('AGY activity hook marks work, keeps pet identity stable, and idle/private hooks fall back cleanly',async t=>{
@@ -292,9 +292,9 @@ test('AGY activity hook marks work, keeps pet identity stable, and idle/private 
   assert.equal(state.pet.id,petId);
   assert.ok(Date.now()-started<2000);
 
-  // Private and internal conversations never heartbeat.
-  assert.deepEqual(JSON.parse(await child(['hooks/activity.mjs','--phase','idle'],dir,
-    JSON.stringify({hookEventName:'Stop'}))),{});
+  // Private and internal conversations never heartbeat; single-process Stop notifies idle too.
+  assert.deepEqual(JSON.parse(await child(['hooks/stop.mjs'],dir,
+    JSON.stringify({hookEventName:'Stop',conversation_id:'cid-work'}))),{});
   state=await until(async()=>{ const s=await post('status'); return s.activity.active?null:s; });
   assert.equal(state.activity.until,0);
   assert.equal(state.pet.id,petId);

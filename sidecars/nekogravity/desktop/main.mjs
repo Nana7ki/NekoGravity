@@ -16,13 +16,39 @@ const fixtures=arg('fixtures')==='1' || process.env.NEKOGRAVITY_FIXTURES==='1';
 const height=Math.min(520,Math.max(200,Number(arg('pet-height')??process.env.NEKOGRAVITY_PET_HEIGHT)||320));
 const entry=url+'/desktop/desktop_pet.html?height='+height+(fixtures?'&fixtures=1':'');
 let win,frame,ignore,hidden=false,shortcut=false,ready=false,display,edges=[],busy=false,closing=false;
-let last,stats,captured=false,wakeTimer=null;
+let last,stats,captured=false,wakeTimer=null,pulseTimer=null,cursorTimer=null;
 const timers=[];
 const displayEvents=['display-added','display-removed','display-metrics-changed'];
+function stopCursorPoll() {
+  if (cursorTimer) { clearInterval(cursorTimer); cursorTimer=null; }
+}
+function startCursorPoll() {
+  if (cursorTimer || closing || hidden || !win || win.isDestroyed()) return;
+  const wc=win.webContents;
+  cursorTimer=setInterval(()=>{
+    if (!ready || hidden || closing) return;
+    // OS drag sessions can suppress forwarded DOM mousemove events.
+    const {x,y}=screen.getCursorScreenPoint();
+    if (last?.x===x && last?.y===y) return;
+    last={x,y};
+    wc.send('cursor',{x:x-frame.bounds.x,y:y-frame.bounds.y});
+  },32);
+}
+function schedulePulse() {
+  if (pulseTimer) { clearTimeout(pulseTimer); pulseTimer=null; }
+  if (closing) return;
+  pulseTimer=setTimeout(async()=>{
+    pulseTimer=null;
+    await pulse();
+    schedulePulse();
+  },hidden ? 5000 : 550);
+}
 function cleanup() {
   if (closing) return;
   closing=true;
   if (wakeTimer) { clearTimeout(wakeTimer); wakeTimer=null; }
+  if (pulseTimer) { clearTimeout(pulseTimer); pulseTimer=null; }
+  stopCursorPoll();
   for (const timer of timers) clearInterval(timer);
   stopMonitor();
   if (app.isReady()) {
@@ -67,9 +93,14 @@ function visibility(value) {
   if (closing || hidden===value) return;
   hidden=value;
   last=null;
-  if (hidden) pass(true);
+  if (hidden) {
+    pass(true);
+    stopCursorPoll();
+  } else {
+    startCursorPoll();
+  }
   win.webContents.send('visibility',hidden);
-  void pulse();
+  void pulse().then(schedulePulse);
 }
 function refreshGeometry() {
   const next=geometry(screen.getAllDisplays(),screen.getPrimaryDisplay().id,scale);
@@ -99,7 +130,7 @@ async function pulse() {
     if (closing) return;
     if (result.stop===true) return quit();
     edges=result.ledges;
-    win.webContents.send('frame',{frame,edges});
+    if (!hidden) win.webContents.send('frame',{frame,edges});
   } catch { /* the independent host monitor handles disconnects */ }
   finally { busy=false; }
 }
@@ -168,15 +199,8 @@ app.whenReady().then(async()=>{
     else if (ready) { visibility(false); win.showInactive(); }
   });
   for (const ev of displayEvents) screen.on(ev,refreshGeometry);
-  if (windows) timers.push(setInterval(()=>win.setSkipTaskbar(true),3000));
-  timers.push(setInterval(pulse,550));
-  timers.push(setInterval(()=>{
-    if (!ready || hidden) return;
-    // OS drag sessions can suppress forwarded DOM mousemove events.
-    const {x,y}=screen.getCursorScreenPoint();
-    if (last?.x===x && last?.y===y) return;
-    last={x,y};
-    wc.send('cursor',{x:x-frame.bounds.x,y:y-frame.bounds.y});
-  },32));
+  if (windows) timers.push(setInterval(()=>{ if (!hidden && win && !win.isDestroyed()) win.setSkipTaskbar(true); },3000));
+  schedulePulse();
+  if (!hidden) startCursorPoll();
   await win.loadURL(entry);
 }).catch(quit);

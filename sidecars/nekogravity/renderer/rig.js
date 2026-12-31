@@ -16,7 +16,13 @@ export function alphaMap(ctx,width,height) {
       if (a>20) cells[row+(x>>3)]=1;
     }
   }
-  return {alpha,cells,cols,width,height,verified:clear && solid};
+  return {alpha,cells,cols,width,height,mapWidth:width,mapHeight:height,verified:clear && solid};
+}
+
+export function sampleAlphaMask(ctx,mapWidth,mapHeight,width=mapWidth,height=mapHeight) {
+  const map=alphaMap(ctx,mapWidth,mapHeight);
+  if (mapWidth===width && mapHeight===height) return map;
+  return {...map,width,height,mapWidth,mapHeight};
 }
 
 function staticFrame(pose,reference) {
@@ -338,9 +344,21 @@ export class RigidSurface {
     if (this.captured) return true;
     const {left,top,sx}=this.rect;
     const u=Math.floor((x-left)/sx),v=Math.floor((y-top)/(this.rect.sy ?? this.rect.scale));
-    const {width,height,cols,cells,alpha}=this.frame.mask;
-    return u>=0 && v>=0 && u<width && v<height &&
-      !!cells[(v>>3)*cols+(u>>3)] && alpha[v*width+u]>20;
+    const mask=this.frame.mask;
+    if (!mask || u<0 || v<0 || u>=mask.width || v>=mask.height) return false;
+    const box=this.frame.bodyBox;
+    if (Array.isArray(box) && box.length===4) {
+      const pad=16;
+      if (u<box[0]-pad || v<box[1]-pad || u>=box[0]+box[2]+pad || v>=box[1]+box[3]+pad) return false;
+    }
+    if (!mask.alpha && typeof mask.resolve==='function') {
+      if (!mask.resolve() || !mask.alpha) return false;
+    }
+    const mw=mask.mapWidth || mask.width;
+    const mh=mask.mapHeight || mask.height;
+    const mu=mw===mask.width ? u : Math.min(mw-1,Math.floor(u*mw/mask.width));
+    const mv=mh===mask.height ? v : Math.min(mh-1,Math.floor(v*mh/mask.height));
+    return !!mask.cells[(mv>>3)*mask.cols+(mu>>3)] && mask.alpha[mv*mw+mu]>20;
   }
   dispose() {
     this.canvas.removeEventListener('webglcontextlost',this.loss);
@@ -363,12 +381,32 @@ async function loadImage(url) {
 
 export class Rig {
   poses=new Map();
+  loadingPoses=new Set();
   constructor(canvas,options={}) {
     this.canvas=canvas;
     this.options=options;
     this.surface=new RigidSurface(canvas,options);
     this.mode=this.surface.mode;
     this.mediaBase=options.mediaBase;
+  }
+  async loadPose(name,info,assets) {
+    if (this.poses.has(name) || this.disposed) return this.poses.get(name);
+    const file=name+'.webp';
+    const image=assets ? await createImageBitmap(new Blob([
+      Uint8Array.from(atob(assets.images[file]),c=>c.charCodeAt(0))],{type:'image/webp'}))
+      : await loadImage(new URL('art/'+file,this.base));
+    if (this.disposed) { image.close?.(); return; }
+    const [l,r]=info.eyes;
+    const pose={name,info,body:{image},cx:(l[0]+r[0])/2,gap:Math.hypot(r[0]-l[0],r[1]-l[1])};
+    this.poses.set(name,pose);
+    return pose;
+  }
+  ensurePose(name) {
+    if (this.poses.has(name) || this.loadingPoses.has(name) || this.disposed || this.embedded) return;
+    const info=this.rigJson?.[name];
+    if (!info) return;
+    this.loadingPoses.add(name);
+    this.loadPose(name,info,null).catch(()=>{}).finally(()=>{ this.loadingPoses.delete(name); });
   }
   async load(base,{assets,mediaBase=this.mediaBase,videoURL,manifest}={}) {
     this.base=new URL(base,document.baseURI);
@@ -379,17 +417,15 @@ export class Rig {
       if (!r.ok) throw Error('rig.json — HTTP '+r.status);
       return r.json();
     });
+    this.rigJson=json;
     this.defaultPose=json.idle?'idle':Object.keys(json)[0];
     if (!this.defaultPose) throw Error('Empty rig.json');
-    await Promise.all(Object.entries(json).map(async ([name,info])=>{
-      const file=name+'.webp';
-      const image=assets ? await createImageBitmap(new Blob([
-        Uint8Array.from(atob(assets.images[file]),c=>c.charCodeAt(0))],{type:'image/webp'}))
-        : await loadImage(new URL('art/'+file,this.base));
-      if (this.disposed) return image.close?.();
-      const [l,r]=info.eyes;
-      this.poses.set(name,{name,info,body:{image},cx:(l[0]+r[0])/2,gap:Math.hypot(r[0]-l[0],r[1]-l[1])});
-    }));
+    if (assets) {
+      await Promise.all(Object.entries(json).map(([name,info])=>this.loadPose(name,info,assets)));
+    } else {
+      // Only preload the default idle pose; remaining static fallbacks load lazily on demand.
+      await this.loadPose(this.defaultPose,json[this.defaultPose],null);
+    }
     // Legacy videos:[] enumerated loose files. Only a manifest authorizes V4
     // playback. Embedded CDP has no network access to the skin directory.
     if (!this.disposed && !assets) await this.setMediaBase(mediaBase??this.base,manifest);
@@ -435,9 +471,12 @@ export class Rig {
   render(p) {
     if (this.disposed) return;
     const reference=this.poses.get(this.defaultPose);
-    const pose=this.poses.get(p.pose)??reference;
-    if (!pose) return;
-    const fallback=()=>pose.frame??=staticFrame(pose,reference);
+    if (!reference) return;
+    const fallback=()=>{
+      if (!this.poses.has(p.pose) && this.rigJson?.[p.pose]) this.ensurePose(p.pose);
+      const pose=this.poses.get(p.pose)??reference;
+      return pose.frame??=staticFrame(pose,reference);
+    };
     if (this.video) this.video.render(p,fallback);
     else this.surface.draw(fallback(),p);
     return this.face=this.surface.rect?.face;

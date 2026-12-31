@@ -162,6 +162,18 @@ test('lib/agy_native reads AGY summaries, FTS5, artifacts, rules, redacts secret
   const missing = getNativeMemoryStatus({ agyRoot: path.join(base, 'missing') });
   assert.equal(missing.available, false);
   assert.equal(detectAgyActivity({ agyRoot: path.join(base, 'missing') }).active, false);
+
+  // WP1.4: statSync signature cache reuses unchanged DB snapshot and still enforces staleMs, then invalidates on DB update
+  const cachedStillActive = detectAgyActivity({ agyRoot, now, staleMs: 180000 });
+  assert.equal(cachedStillActive.active, true);
+  const cachedStale = detectAgyActivity({ agyRoot, now: now + 300000, staleMs: 180000 });
+  assert.equal(cachedStale.active, false);
+  const dbMut = new DatabaseSync(path.join(agyRoot, 'conversation_summaries.db'));
+  try {
+    dbMut.exec("UPDATE conversation_summaries SET status='CASCADE_RUN_STATUS_IDLE' WHERE conversation_id='conv-active'");
+  } finally { dbMut.close(); }
+  const afterUpdate = detectAgyActivity({ agyRoot, now, staleMs: 180000 });
+  assert.equal(afterUpdate.active, false);
 });
 
 test('consolidateFromNativeSessions extracts redacted facts incrementally and soul_chat enriches work prompts', async t => {

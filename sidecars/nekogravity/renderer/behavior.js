@@ -488,9 +488,15 @@ export class Behavior {
       else this.play('idle');
     }
     this.motion(dt);
-    this.blink = this.lids.step(dt);
     this.rub = Math.max(0, this.rub-dt*1.12);
-    const s = this.springs, st = this.state;
+    const s = this.springs;
+    if (this.manifest?.clips) {
+      // Video clips drive their own secondary motion; skip the 16 legacy v1 mesh springs.
+      s.bodySquash.step(0);
+      return;
+    }
+    this.blink = this.lids.step(dt);
+    const st = this.state;
     const happy = ['petting','coaxed','happy','spit_proud'].includes(st);
     const sleep = st === 'sleeping';
     const walk = this.walking ? this.direction : 0;

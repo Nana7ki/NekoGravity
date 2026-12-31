@@ -5,11 +5,6 @@
   },
   "nekogravity-activity": {
     "PreInvocation": [{ "type": "command", "command": "node hooks/activity.mjs --phase work", "timeout": 3 }],
-    "PreToolUse": [{ "matcher": ".*", "hooks": [{ "type": "command", "command": "node hooks/activity.mjs --phase work", "timeout": 3 }] }],
-    "Stop": [{ "type": "command", "command": "node hooks/activity.mjs --phase idle", "timeout": 3 }]
-  },
-  "nekogravity-activity-keepalive": {
-    "PostToolUse": [{ "matcher": ".*", "hooks": [{ "type": "command", "command": "node hooks/activity.mjs --phase work", "timeout": 3 }] }],
-    "PostInvocation": [{ "type": "command", "command": "node hooks/activity.mjs --phase work", "timeout": 3 }]
+    "PreToolUse": [{ "matcher": ".*", "hooks": [{ "type": "command", "command": "node hooks/activity.mjs --phase work", "timeout": 3 }] }]
   }
 }

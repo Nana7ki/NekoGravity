@@ -48,14 +48,23 @@ export function serveMedia(req,res,{fixturesDir,skinsDir=skins}={}) {
     const info=checkChain(file,true);
     if (!info?.isFile()) return stop(404);
     fd=fs.openSync(file,'r');
-    const {size,dev,ino,nlink}=fs.fstatSync(fd);
+    const {size,dev,ino,nlink,mtimeMs}=fs.fstatSync(fd);
     if (info.dev!==dev || info.ino!==ino || nlink!==1) return stop(403);
+    const etag=`W/"${size.toString(16)}-${Math.trunc(mtimeMs).toString(16)}"`;
     const headers={
       'Content-Type':name==='manifest.json'?'application/json; charset=utf-8':'video/webm',
-      'Accept-Ranges':'bytes','Cache-Control':'no-store',
+      'Accept-Ranges':'bytes','Cache-Control':'private, max-age=86400','ETag':etag,
       'X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'
     };
     const partial=req.headers.range!==undefined;
+    const inm=req.headers['if-none-match'];
+    if (!partial && typeof inm==='string' && inm.split(',').some(t=>t.trim()===etag || t.trim()==='*')) {
+      res.writeHead(304,{
+        'Cache-Control':headers['Cache-Control'],'ETag':etag,
+        'X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'
+      }).end();
+      return true;
+    }
     const range=partial ? byteRange(req.headers.range,size) : {start:0,end:size-1};
     if (!range) return stop(416,{...headers,'Content-Range':'bytes */'+size});
     const {start,end}=range;

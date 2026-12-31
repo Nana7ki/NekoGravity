@@ -327,7 +327,8 @@ test('delayed play, cancelled frame, stale callback, hidden page, loop accountin
   b.decode(rig.front,.25); render('drag');
   b.decode(rig.front,0); render('drag');
   for (let i=0;i<40;i++) render('drag');
-  assert.equal(b.reads(),4);
+  // Only the first frame of each clip reads pixels for alpha verification; subsequent frames sample lazily on opaqueAt().
+  assert.equal(b.reads(),2);
   assert.equal(rig.getStats().loopCount,1);
   assert.equal(rig.getStats().presentedVideoFrames,4);
   b.doc.hidden=true;
@@ -339,7 +340,7 @@ test('delayed play, cancelled frame, stale callback, hidden page, loop accountin
   const late=b.listeners.get(rig.front.callback);
   rig.dispose();
   late(0,{mediaTime:.5});
-  assert.equal(b.reads(),4);
+  assert.equal(b.reads(),2);
   assert.equal(b.listeners.size,0);
   assert.ok(b.videos.every(v=>!v.src));
 });
@@ -613,4 +614,113 @@ test('clip switches crossfade for 180ms on Canvas2D then return to a single copy
   surface.dispose();
   assert.equal(surface.transition,null);
   assert.equal(surface.prevCanvas,null);
+});
+
+test('WP1: VideoRig lazily samples downsampled hit mask only inside bodyBox and caches per frame',async t=>{
+  const b=fakeBrowser(t);
+  const bigCanvas={width:640,height:960,cx:320,feetY:916,refHeight:710};
+  const bigManifest={version:1,canvas:bigCanvas,clips:{
+    idle:{file:'idle.webm',fps:24,loop:true,anchor:'feet',mouth:[320,340],bodyBox:[100,160,440,750]},
+  }};
+  let lastDims=null;
+  b.context.getImageData=(x,y,w,h)=>{
+    lastDims=[w,h];
+    const data=new Uint8ClampedArray(w*h*4);
+    data[Math.floor(h/2)*w*4+Math.floor(w/2)*4+3]=255;
+    return {data};
+  };
+  let sampleReads=0;
+  const origGet=b.context.getImageData;
+  b.context.getImageData=(...args)=>{ sampleReads++; return origGet(...args); };
+  const rig=b.doc.rig=new VideoRig(b.canvas,{force2D:true}).load('/fixtures/art_webm/',bigManifest);
+  for (const v of b.videos) { v.videoWidth=640; v.videoHeight=960; }
+  rig.resize({width:640,height:960,floor:916,scale:1,videoScale:1},1);
+  rig.render({...position,x:320,y:916,pose:'idle'});
+  await Promise.resolve();
+  b.decode(rig.pending,0);
+  rig.render({...position,x:320,y:916,pose:'idle'});
+  assert.equal(sampleReads,1);
+  assert.deepEqual(lastDims,[160,240]);
+  // Subsequent frame skips getImageData entirely until opaqueAt hits bodyBox.
+  b.decode(rig.front,1/24);
+  rig.render({...position,x:320,y:916,pose:'idle'});
+  assert.equal(sampleReads,1);
+  assert.equal(rig.opaqueAt(10,10),false);
+  assert.equal(sampleReads,1);
+  // Hitting inside bodyBox resolves once and caches for repeated queries on the same frame.
+  assert.equal(rig.opaqueAt(320,480),true);
+  assert.equal(sampleReads,2);
+  assert.equal(rig.opaqueAt(320,480),true);
+  assert.equal(rig.opaqueAt(120,200),false);
+  assert.equal(sampleReads,2);
+});
+
+test('WP1: serveMedia emits ETag + private cache headers and answers If-None-Match with 304',async t=>{
+  const dir=sandbox(t);
+  mediaFiles(dir);
+  const server=http.createServer((req,res)=>{
+    if (!serveMedia(req,res,{fixturesDir:dir})) res.writeHead(404).end();
+  });
+  const base=await listen(t,server);
+  const first=await fetch(base+prefix+'idle.webm');
+  assert.equal(first.status,200);
+  const etag=first.headers.get('etag');
+  assert.ok(etag && etag.startsWith('W/"'));
+  assert.equal(first.headers.get('cache-control'),'private, max-age=86400');
+  assert.equal(await first.text(),'0123456789');
+  const cached=await fetch(base+prefix+'idle.webm',{headers:{'If-None-Match':etag}});
+  assert.equal(cached.status,304);
+  assert.equal(cached.headers.get('etag'),etag);
+  assert.equal(await cached.text(),'');
+  // Range request bypasses 304 and still returns 206 partial content.
+  const partial=await fetch(base+prefix+'idle.webm',{headers:{'If-None-Match':etag,Range:'bytes=0-3'}});
+  assert.equal(partial.status,206);
+  assert.equal(await partial.text(),'0123');
+});
+
+test('WP1: Behavior skips 16 dead v1 mesh springs in video mode while keeping bodySquash physics',()=>{
+  const a=new Behavior(view,{clips:{idle:{},walk:{stridePx:160,cycleFrames:48}}});
+  a.springs.bodySquash.impulse(-0.5);
+  for (let i=0;i<60;i++) a.update(1/60);
+  assert.equal(a.springs.hairL.x,0);
+  assert.equal(a.springs.tail.x,0);
+  assert.equal(a.springs.ahoge.x,0);
+  assert.equal(a.springs.skirt.x,0);
+  assert.notEqual(a.springs.bodySquash.x,0);
+});
+
+test('WP1: Rig preloads only default idle static art and lazily loads fallback poses on demand',async t=>{
+  const b=fakeBrowser(t);
+  const loadedUrls=[];
+  const origImage=globalThis.Image, origFetch=globalThis.fetch;
+  globalThis.Image=class {
+    set src(u){ this._src=String(u); loadedUrls.push(this._src); }
+    get src(){ return this._src; }
+    decode(){ return Promise.resolve(); }
+  };
+  const rigJson={
+    idle:{size:[16,16],eyes:[[4,4],[12,4]],ahoge:[8,1],earL:[2,2],earR:[14,2],neckY:8,skirtRange:[10,14]},
+    happy:{size:[16,16],eyes:[[4,4],[12,4]],ahoge:[8,1],earL:[2,2],earR:[14,2],neckY:8,skirtRange:[10,14]},
+    working:{size:[16,16],eyes:[[4,4],[12,4]],ahoge:[8,1],earL:[2,2],earR:[14,2],neckY:8,skirtRange:[10,14]},
+  };
+  globalThis.fetch=async url=>{
+    if (String(url).endsWith('rig.json')) return {ok:true,json:async()=>rigJson};
+    return {ok:false,status:404};
+  };
+  t.after(()=>{ globalThis.Image=origImage; globalThis.fetch=origFetch; });
+  const rig=new Rig(b.canvas,{force2D:true});
+  t.after(()=>rig.dispose());
+  await rig.load('/skins/gemini-chibi/',{manifest:undefined});
+  rig.resize(view,1);
+  assert.deepEqual(loadedUrls,['http://localhost/skins/gemini-chibi/art/idle.webp']);
+  assert.deepEqual([...rig.poses.keys()],['idle']);
+  // Rendering a non-default pose in static fallback triggers lazy load for that pose only.
+  rig.render({...position,pose:'happy'});
+  await new Promise(r=>setTimeout(r,10));
+  assert.deepEqual(loadedUrls,[
+    'http://localhost/skins/gemini-chibi/art/idle.webp',
+    'http://localhost/skins/gemini-chibi/art/happy.webp',
+  ]);
+  assert.equal(rig.poses.has('happy'),true);
+  assert.equal(rig.poses.has('working'),false);
 });

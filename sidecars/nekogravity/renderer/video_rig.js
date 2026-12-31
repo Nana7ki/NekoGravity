@@ -1,13 +1,21 @@
-import { RigidSurface, alphaMap, TRANSITION_CLIPS } from './rig.js';
+import { RigidSurface, sampleAlphaMask, TRANSITION_CLIPS } from './rig.js';
+
+const MAX_HIT_W=160, MAX_HIT_H=240;
+
+function hitDims(width,height) {
+  if (width<=MAX_HIT_W && height<=MAX_HIT_H) return [width,height];
+  const scale=Math.min(MAX_HIT_W/width,MAX_HIT_H/height);
+  return [Math.max(1,Math.round(width*scale)),Math.max(1,Math.round(height*scale))];
+}
 
 function decoder() {
   const v=document.createElement('video');
   v.muted=v.defaultMuted=v.playsInline=true;
   v.preload='auto';
   v.crossOrigin='anonymous';
-  const image=document.createElement('canvas');
-  const ctx=image.getContext('2d',{willReadFrequently:true});
-  return {v,image,ctx};
+  const hitCanvas=document.createElement('canvas');
+  const hitCtx=hitCanvas.getContext('2d',{willReadFrequently:true});
+  return {v,hitCanvas,hitCtx};
 }
 
 function geometry(canvas,clip) {
@@ -142,23 +150,45 @@ export class VideoRig {
       if (v.videoWidth!==g.width || v.videoHeight!==g.height)
         return this.fail(job,Error('视频与清单尺寸不一致'));
       try {
-        const {image,ctx}=slot;
-        if (image.width!==g.width || image.height!==g.height) {
-          image.width=g.width; image.height=g.height;
+        const {hitCanvas,hitCtx}=slot;
+        const [mw,mh]=hitDims(g.width,g.height);
+        let mask;
+        if (!job.verified) {
+          // Verify real transparency and solid pixels on the first decoded frame.
+          if (hitCanvas.width!==mw || hitCanvas.height!==mh) {
+            hitCanvas.width=mw; hitCanvas.height=mh;
+          }
+          hitCtx.globalCompositeOperation='copy';
+          hitCtx.drawImage(v,0,0,mw,mh);
+          mask=sampleAlphaMask(hitCtx,mw,mh,g.width,g.height);
+          if (!mask.verified) return this.fail(job,Error('解码帧缺失透明区或主体'));
+          job.verified=true;
+        } else {
+          // Upload video directly to WebGL2/Canvas2D; only sample hit mask on demand.
+          mask={
+            width:g.width,height:g.height,verified:true,
+            resolve:()=>{
+              if (mask.alpha) return mask;
+              if (this.disposed || v.readyState<2 || !v.videoWidth || !v.videoHeight) return null;
+              if (hitCanvas.width!==mw || hitCanvas.height!==mh) {
+                hitCanvas.width=mw; hitCanvas.height=mh;
+              }
+              hitCtx.globalCompositeOperation='copy';
+              hitCtx.drawImage(v,0,0,mw,mh);
+              Object.assign(mask,sampleAlphaMask(hitCtx,mw,mh,g.width,g.height));
+              return mask;
+            }
+          };
         }
-        ctx.globalCompositeOperation='copy';
-        ctx.drawImage(v,0,0);
-        const mask=alphaMap(ctx,g.width,g.height);
-        if (!mask.verified) return this.fail(job,Error('解码帧缺失透明区或主体'));
         this.surface.decodes++;
-        job.frame={...g,name:job.name,time,image,mask};
+        job.frame={...g,name:job.name,time,image:v,mask};
         // A single independent snapshot per decoder covers native loop seeks.
         // Never use the cached frame to satisfy a different action request.
         if (!job.first && g.loop && g.frames>1 && time<.5/g.fps) {
           const first=document.createElement('canvas');
           first.width=g.width; first.height=g.height;
-          first.getContext('2d').drawImage(image,0,0);
-          job.first={...job.frame,image:first};
+          first.getContext('2d').drawImage(v,0,0);
+          job.first={...job.frame,image:first,mask};
         }
         if (job.playing) watchdog();
       } catch (error) { this.fail(job,error); }
@@ -290,8 +320,8 @@ export class VideoRig {
     document.removeEventListener('visibilitychange',this.visibility);
     this.release(this.pending);
     this.release(this.front);
-    for (const {image} of this.slots) {
-      if (image!==this.surface.frame?.image) image.width=image.height=0;
+    for (const {hitCanvas} of this.slots) {
+      if (hitCanvas && hitCanvas!==this.surface.frame?.image) hitCanvas.width=hitCanvas.height=0;
     }
     this.slots=[];
     if (this.ownsSurface) this.surface.dispose();

@@ -50,7 +50,7 @@ const fx = new PanelEffects($('overlay'));
 const origins = new Map();
 const fixtures = new URLSearchParams(location.search).get('fixtures') === '1';
 
-let actor, rig, view, face, pendingPet;
+let actor, rig, view, face, pendingPet, rafId = null, syncLoop = () => {};
 let part = 'chat', activeView = 'chat', mode = 'sidecar_panel', lastPet, vaultCount = 0;
 let timer, correctId = null, online = false, workActive, chipMode, tapSeq = 0;
 const tapSource = crypto.randomUUID();
@@ -154,15 +154,30 @@ async function mount() {
   zoom.onchange = resize;
   const observer = new ResizeObserver(resize);
   for (const el of [stage, zoom]) observer.observe(el);
+  let last = performance.now();
+  const shouldAnimate = () => Boolean(actor && !stage.hidden && activeView === 'chat' && !document.hidden);
+  function stopLoop() {
+    if (rafId != null) { cancelAnimationFrame(rafId); rafId = null; }
+  }
+  syncLoop = () => {
+    const active = shouldAnimate();
+    rig?.setPaused(!active);
+    if (!active) { stopLoop(); return; }
+    if (rafId == null) {
+      last = performance.now();
+      rafId = requestAnimationFrame(frame);
+    }
+  };
+  document.addEventListener('visibilitychange', syncLoop);
   window.addEventListener('pagehide', e => {
-    if (!e.persisted) { observer.disconnect(); rig.dispose(); }
+    if (!e.persisted) { stopLoop(); observer.disconnect(); rig.dispose(); }
   });
 
-  let last = performance.now();
   function frame(now) {
+    rafId = null;
+    if (!shouldAnimate()) return;
     const dt = Math.min(.1, Math.max(0, (now - last) / 1000));
     last = now;
-    if (stage.hidden || activeView !== 'chat' || !actor) return requestAnimationFrame(frame);
     if (pendingPet) receivePet(pendingPet.pet, pendingPet.workEnded);
     syncWork();
     const pose = actor.update(dt);
@@ -176,7 +191,7 @@ async function mount() {
       }
     }
     face = rig.render(pose);
-    if (!face) return requestAnimationFrame(frame);
+    if (!face) { syncLoop(); return; }
     fx.render(pose, face, dt);
     const { activeMode, activeClip } = rig.getStats();
     if (stage.dataset.mode !== activeMode) stage.dataset.mode = activeMode;
@@ -188,9 +203,9 @@ async function mount() {
     $('shadow').style.left = pose.x + 'px';
     $('shadow').style.top = pose.y + 'px';
     $('shadow').hidden = !pose.shadow;
-    requestAnimationFrame(frame);
+    if (shouldAnimate()) rafId = requestAnimationFrame(frame);
   }
-  frame(last);
+  syncLoop();
 
   const xy = e => {
     const rect = body.getBoundingClientRect();
@@ -371,7 +386,7 @@ async function appearance(state) {
       ? '星米在桌面上陪你'
       : '星米在 AGY 窗口里陪你';
   }
-  rig?.setPaused(stage.hidden || activeView !== 'chat');
+  syncLoop();
 
   mark('mode', mode);
   setIcon(desktop, mode === 'desktop_pet' ? 'collapse' : 'expand');
@@ -515,7 +530,7 @@ async function selectView(name) {
   $('view-prefs').hidden = activeView !== 'prefs';
   $('btn-vault').setAttribute('aria-pressed', String(activeView === 'vault'));
   $('btn-prefs').setAttribute('aria-pressed', String(activeView === 'prefs'));
-  rig?.setPaused(stage.hidden || activeView !== 'chat');
+  syncLoop();
   if (activeView === 'chat') resize();
   if (activeView === 'vault') await list();
   if (activeView === 'prefs') await search();

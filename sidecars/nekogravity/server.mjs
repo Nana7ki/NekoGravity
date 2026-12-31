@@ -35,7 +35,7 @@ const mcpAppRoutes = new Set(['/api/status','/api/chat','/api/pet/interact','/ap
   '/api/vault/list','/api/vault/swallow','/api/vault/spit','/api/memory/search','/api/memory/append',
   '/api/memory/correct','/api/memory/backup','/api/persona/set']);
 const ACTIVITY_LEVELS = new Set(['quiet','balanced','lively']);
-const WORK_TTL_MS = 15000;
+const WORK_TTL_MS = 35000;
 
 function asset(url) {
   if (url==='/') return path.join(here,'panel/index.html');
@@ -168,15 +168,23 @@ function service(dir,store,vault,rpc,drivers,options={}) {
       return {active:next.active,until:next.until,source:next.source};
     }
     if (phase==='idle') {
+      const now = Date.now();
       workActive = false;
       workUntil = 0;
-      const next = currentActivity();
+      if (pollNative) {
+        const probed = detectAgyActivity({agyRoot,now});
+        if (probed.active !== nativeActivity.active || probed.runningCount !== nativeActivity.runningCount) {
+          cachedLiveAt = 0;
+        }
+        nativeActivity = probed;
+      }
+      const next = currentActivity(now);
       if (prev !== next.active) publish();
       return {active:next.active,until:next.until,source:next.source};
     }
     throw new TypeError();
   }
-  function tickActivity() {
+  function tickActivity({probeNative = true} = {}) {
     const now = Date.now();
     const prev = currentActivity(now).active;
     let changed = false;
@@ -185,7 +193,7 @@ function service(dir,store,vault,rpc,drivers,options={}) {
       workUntil = 0;
       changed = true;
     }
-    if (pollNative) {
+    if (pollNative && probeNative) {
       const probed = detectAgyActivity({agyRoot,now});
       const sigChanged = probed.active !== nativeActivity.active ||
         probed.runningCount !== nativeActivity.runningCount;
@@ -605,9 +613,9 @@ export async function startSidecar({dir=dataDir(),port=0,desktop=path.join(os.ho
       } catch { /* silent background sync */ }
     };
     timer = setInterval(()=>{
-      core.tickActivity();
-      if (drainTickets(tickets,store,{autoMemory:core.getSettings().autoMemory})) core.publish();
       ticks++;
+      core.tickActivity({probeNative:ticks%3===0});
+      if (drainTickets(tickets,store,{autoMemory:core.getSettings().autoMemory})) core.publish();
       if (ticks===6 || ticks%300===0) silentSync();
       if (ticks%15===0) {
         for (const res of core.clients.keys()) res.write(': heartbeat\n\n');
