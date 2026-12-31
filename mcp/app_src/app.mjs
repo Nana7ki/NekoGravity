@@ -5,7 +5,7 @@ import { skipTap, taskTitle } from '../../sidecars/nekogravity/renderer/tap_line
 
 const $=id=>document.getElementById(id);
 const all=selector=>[...document.querySelectorAll(selector)];
-const app=new App({name:'NekoGravity',version:'2.0.1'},{});
+const app=new App({name:'NekoGravity',version:'2.1.0'},{});
 let ready=false,part='chat',view='chat',mode='sidecar_panel',statusSeq=0;
 let working=false,lastPet,noticeTimer,tapSeq=0;
 const picker=new TapPicker();

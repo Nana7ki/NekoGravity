@@ -1,7 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
-import { redact } from '../lib/redact_text.mjs';
 import { hook, hookDataDir, strictJSON } from './input.mjs';
 
 function validId(value) {
@@ -29,8 +27,19 @@ function prepareTicketsDir(dir) {
   return full;
 }
 
+function fastUuid() {
+  const hex = (n, len) => (n >>> 0).toString(16).padStart(len, '0').slice(-len);
+  const now = Date.now();
+  const hi = Math.floor(now / 0x100000000);
+  const lo = now >>> 0;
+  const r1 = (Math.random() * 0x100000000) >>> 0;
+  const r2 = (Math.random() * 0x100000000) >>> 0;
+  const r3 = ((Math.random() * 0x100000000) ^ (process.pid << 16)) >>> 0;
+  return `${hex(lo, 8)}-${hex(hi, 4)}-4${hex(r1, 3)}-${hex((r2 & 0x3fff) | 0x8000, 4)}-${hex(r2 >>> 16, 4)}${hex(r3, 8)}`;
+}
+
 function atomicWrite(file, content) {
-  const tmp = `${file}.${process.pid}.${randomUUID()}.tmp`;
+  const tmp = `${file}.${process.pid}.${fastUuid()}.tmp`;
   const fd = fs.openSync(tmp, 'wx', 0o600);
   try {
     fs.writeFileSync(fd, content);
@@ -104,15 +113,18 @@ await hook('Stop', async row => {
     const transcriptPath = typeof rawTranscript === 'string' && rawTranscript.length > 0 &&
       rawTranscript.length <= 1024 ? rawTranscript : undefined;
     const rawInput = row.lastUserInput ?? row.last_user_input;
-    const lastUserInput = typeof rawInput === 'string' && rawInput.length > 0
-      ? redact(rawInput.slice(0, 1024)) : undefined;
+    let lastUserInput;
+    if (typeof rawInput === 'string' && rawInput.length > 0) {
+      const { redact } = await import('../lib/redact_text.mjs');
+      lastUserInput = redact(rawInput.slice(0, 1024));
+    }
     const dir = prepareTicketsDir(path.join(baseDir, 'tickets'));
     const ticket = {
       cid, time: Date.now(),
       ...(transcriptPath ? { transcriptPath } : {}),
       ...(lastUserInput ? { lastUserInput } : {}),
     };
-    atomicWrite(path.join(dir, randomUUID() + '.json'), JSON.stringify(ticket));
+    atomicWrite(path.join(dir, fastUuid() + '.json'), JSON.stringify(ticket));
   }
   // Single-process Stop hook also notifies sidecar idle without spawning a second Node process.
   await notifyIdle(baseDir, cid);

@@ -10,7 +10,7 @@
   模型对话 100% 复用本机 AGY 会话服务与订阅 · 零外部 API Key · 核心插件零外部 npm 运行时依赖
 </p>
 <p align="center">
-  <img alt="v2.0.1" src="https://img.shields.io/badge/v2.0.1-58499e">
+  <img alt="v2.1.0" src="https://img.shields.io/badge/v2.1.0-58499e">
   <img alt="Antigravity Plugin" src="https://img.shields.io/badge/Antigravity-Plugin-4263a8">
   <img alt="Node.js 22.16+ (推荐 24 LTS)" src="https://img.shields.io/badge/Node.js-22.16%2B%20(%E6%8E%A8%E8%8D%90%2024%20LTS)-287858">
   <a href="NOTICE.md"><img alt="MIT Code / CC BY-NC-SA 4.0 Art" src="https://img.shields.io/badge/MIT%20Code-CC%20BY--NC--SA%204.0%20Art-884a79"></a>
@@ -30,13 +30,13 @@
 
 准备好 Google Antigravity 和 **Node.js 22.16 或更高版本（推荐 Node.js 24 LTS）**。在终端运行 `node -v` 检查版本；安装器会核对版本号及内置 `node:sqlite` 可用性。
 
-1. **下载并完整解压。** 在本仓库的 [Releases](../../releases/latest) 中选择 `NekoGravity-2.0.1-agy-plugin.zip`，进入含 `install.mjs` 的目录，保留旁边的 `nekogravity/` 文件夹。
+1. **下载并完整解压。** 在本仓库的 [Releases](../../releases/latest) 中选择 `NekoGravity-2.1.0-agy-plugin.zip`，进入含 `install.mjs` 的目录，保留旁边的 `nekogravity/` 文件夹。
 2. **安装插件。** Windows 双击 `安装NekoGravity插件.cmd`，或在任意平台运行 `node install.mjs install`。从源码仓安装则在仓库根目录运行 `node tools/install_plugin.mjs install`。安装器不修改 AGY 的 `config.json`。
 3. **打开星米。** 在 Antigravity 的 **Plugins** 中启用 **NekoGravity · 星米**，打开「星米」侧边栏。试试摸摸头，或在 AGY 对话里说「帮我打开星米侧边栏」。
 
 **可选 · 一键全桌面悬浮**
 
-Windows 安装时可按提示选 `Y` 预装共享 Electron 运行时。也可以稍后根据所在目录选一条命令。首次下载需要 npm 和网络，安装后可复用。
+首次点侧栏顶栏的「让星米到桌面上陪你」时，若尚未安装 Electron 桌面运行时，侧栏会直接弹出**「一键安装桌面运行时」**按钮（支持自动检测网络并回退国内镜像，零终端操作）。也可以在 Windows 安装时按提示选 `Y`，或手动运行一条命令预装：
 
 | 当前目录 | 准备桌宠运行时 |
 | --- | --- |
@@ -64,11 +64,11 @@ Windows 安装时可按提示选 `Y` 预装共享 Electron 运行时。也可以
 
 ## 星米会做什么
 
-- **陪你开工。** 原生 Sidecar 常驻侧栏。[hooks.json](hooks.json) 通过 `PreInvocation`、`PreToolUse` 感知开工，通过 `PostToolUse`、`PostInvocation` 更新忙碌状态。`Stop` 清除该信号，其他任务也结束后，星米回到待机。
-- **摸头、戳脸、拎起来。** 默认皮肤有 20 段 **640×960 透明 VP9+Alpha WebM**，还会坐窗沿、吃进和吐回文件、打瞌睡。侧栏和桌宠用双 `<video>` 预解码，缓存首帧衔接循环以避免闪烁。普通动作默认交叉淡化 180 ms，工作、坐下和睡眠有专门的进出动作。视频不可用时，WebGL2 或 Canvas2D 可绘制静态 WebP。
-- **一键脱框。** Electron 透明置顶窗口按当前帧的像素判断鼠标命中，透明处可以点到下方应用。Windows 支持原生窗口上沿探测。按 `Ctrl+Alt+N` 隐藏或唤回，右键星米可选择动作。
-- **把文件交给背包。** 在侧栏拖入或选择文件，星米会收好副本。Vault 用四态账本和双端 SHA-256 校验保护存取。桌宠能获取文件原路径，取回时优先放回有效原目录。侧栏上传没有原路径，取回时放到桌面。重名会自动改名。**桌宠默认复制，按住 Shift 拖入或选中「拖入移动」会在校验成功后尝试删除原件。**
-- **分开记工作和陪伴。** 在输入框上方切换「工作」与「陪伴」，在「偏好与记事」中查找、补记或更正。SQLite WAL 为 `work` 和 `chat` 分别建表，支持 FTS5 检索和修订溯源。11 个核心 MCP 工具中，`agy_memory_search` 只读查询 AGY 历史，`agy_memory_sync` 增量提炼到本地工作记忆。星米沿用当前 AGY 身份、称呼和规则。
+- **陪你开工。** 原生 Sidecar 常驻侧栏。[hooks.json](hooks.json) 通过 `PreInvocation`、`PreToolUse` 感知开工，单进程 `Stop` 清除信号并提交脱敏后的记事票据。无论在侧栏还是桌面上，星米都会按活跃度（安静/适中/元气）陪你开关工冒泡。
+- **摸头、戳脸、拎起来。** 默认皮肤有 20 段 **640×960 透明 VP9+Alpha WebM**，还会坐窗沿、吃进和吐回文件、打瞌睡。侧栏和桌宠用双 `<video>` 预解码、WebGL2 直连上传与按需降采样命中，缓存首帧衔接循环避免闪烁。舞台支持昼夜自动流转与星夜/晨曦/晴昼/晚霞四套配色，气泡自动 2 行折行不压字。视频不可用时按需懒加载静态 WebP 回退。
+- **一键脱框。** Electron 透明置顶窗口使用局部跟随画布与像素穿透，配备**系统托盘图标**（左键显隐，右键切换显隐/回侧栏/静音/全屏免打扰/藏半小时/退出）和**全屏应用免打扰**（全屏游戏/视频/演示自动暂隐，退出恢复）。Windows 支持原生窗口上沿探测与可选「自主爬窗沿」开关，按 `Ctrl+Alt+N` 随时显隐，右键星米可选择动作或展开最近 5 个背包文件点选吐回。
+- **把文件交给背包。** 在侧栏拖入或选择文件，星米会收好副本，兼容 Windows 11 OneDrive 桌面云同步目录。Vault 用四态账本和双端 SHA-256 校验保护存取，背包页显示空间占用并支持一键清理已取回缓存（启动时自动清理 7 天前残留副本）。桌宠能获取文件原路径，取回时优先放回有效原目录，重名自动加 `_星米取回_` 后缀。**桌宠默认复制，按住 Shift 拖入或选中「拖入移动」会在校验成功后尝试删除原件。**
+- **多轮对话与分区记忆。** 在输入框上方切换「工作」与「陪伴」，每个分区在 SQLite WAL（Schema v3）中独立持久保存最近 60 条对话滑窗（支持刷新恢复与一键清空），并可在偏好中切换 `Flash Lite`（轻快省额）或 `Flash`（细腻回复）档位。「偏好与记事」支持搜索、补记、更正、**置顶与删除**，并内置**「AGY 原生历史」**检索、产物预览与一键同步/导入面板。
 
 ## 两种入口，一套本地服务
 
@@ -123,7 +123,7 @@ python -B -X utf8 tools/audit_public.py
 python -B -X utf8 tools/release.py --runtime
 ```
 
-封包脚本在隔离目录验证安装、卸载、回滚、MCP 握手与离线 Sidecar，再将插件包、源码包、`SHA256SUMS.txt` 和 `release-checksums.json` 写入 `out/dist/v2.0.1/`。这条命令不会上传发布物。
+封包脚本在隔离目录验证安装、卸载、回滚、MCP 握手与离线 Sidecar，再将插件包、源码包、`SHA256SUMS.txt` 和 `release-checksums.json` 写入 `out/dist/v2.1.0/`。这条命令不会上传发布物。
 
 ## 开源许可与画师署名
 
@@ -139,7 +139,7 @@ python -B -X utf8 tools/release.py --runtime
 
 **NekoGravity** brings Xingmi to Google Antigravity as a native sidebar companion and an optional floating desktop pet ([Demo video on Bilibili](https://www.bilibili.com/video/BV1pu26zHEJm)). She reacts to task activity, keeps work and companion notes in separate tables, and stores file copies locally. Model replies use your existing AGY session service and subscription. No separate API key is needed.
 
-1. Install **Node.js 22.16+** (Node.js 24 LTS recommended) and extract `NekoGravity-2.0.1-agy-plugin.zip`.
+1. Install **Node.js 22.16+** (Node.js 24 LTS recommended) and extract `NekoGravity-2.1.0-agy-plugin.zip`.
 2. Run `node install.mjs install` in the extracted folder.
 3. Enable **NekoGravity · 星米** in Antigravity’s **Plugins** and open the sidebar. For desktop mode, run `node nekogravity/tools/ensure_desktop_runtime.mjs` once, then use the top bar button. Window ledges are supported on Windows. Desktop drops copy by default. Shift-drop or Move mode can remove the original after verification.
 

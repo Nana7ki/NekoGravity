@@ -590,9 +590,10 @@ test('isFullscreenApp distinguishes real fullscreen apps from normal maximized w
   assert.equal(isFullscreenApp({notificationState:3,foreground:maximized,monitor:mon,ownPids:[10]}),true);
   assert.equal(isFullscreenApp({notificationState:3,foreground:fullscreen,monitor:mon,ownPids:[42]}),false);
   assert.equal(isFullscreenApp({notificationState:3,foreground:desktopShell,monitor:mon,ownPids:[10]}),false);
-  // Auto-hidden taskbar (work == monitor): framed maximized window is not fullscreen, borderless is.
+  // Auto-hidden taskbar (work == monitor) with QUNS_BUSY (2): maximized framed app is NOT fullscreen, borderless is.
   const autoHideMon={left:0,top:0,right:1920,bottom:1080,workLeft:0,workTop:0,workRight:1920,workBottom:1080};
-  const framedMax={visible:true,pid:42,className:'AppFrame',style:0x00CF0000,left:0,top:0,right:1920,bottom:1080};
+  const framedMax={visible:true,pid:42,className:'Chrome_WidgetWin_1',style:0x15c70000,left:-7,top:-7,right:1927,bottom:1087};
+  assert.equal(isFullscreenApp({notificationState:2,foreground:framedMax,monitor:autoHideMon,ownPids:[10]}),false);
   assert.equal(isFullscreenApp({notificationState:0,foreground:framedMax,monitor:autoHideMon,ownPids:[10]}),false);
   assert.equal(isFullscreenApp({notificationState:0,foreground:fullscreen,monitor:autoHideMon,ownPids:[10]}),true);
 });

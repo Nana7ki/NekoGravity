@@ -17,7 +17,7 @@ function readConfig(file) { return JSON.parse(fs.readFileSync(path.join(root,fil
 test('plugin, native view, MCP placeholders, hook commands and skill entry points',()=>{
   const plugin=readConfig('plugin.json');
   assert.equal(plugin.name,'nekogravity');
-  assert.equal(plugin.version,'2.0.1');
+  assert.equal(plugin.version,'2.1.0');
   const config=readConfig(plugin.mcpServers).mcpServers.nekogravity;
   assert.equal(config.command,'node');
   assert.ok(config.args[0].includes('$'+'{PLUGIN_ROOT}'));

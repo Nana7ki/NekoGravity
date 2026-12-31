@@ -29,7 +29,7 @@ jobs:
           python-version: '3.12'
 
       - name: Run v2 test suite
-        run: node --test --test-concurrency=4 tests/v2/*.test.mjs
+        run: node --test --test-concurrency=1 tests/v2/*.test.mjs
 
       - name: Run public privacy & security audit
         run: python tools/audit_public.py

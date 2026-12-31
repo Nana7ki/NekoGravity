@@ -7,6 +7,7 @@ const SHELL_CLASSES = new Set([
 ]);
 const WS_CAPTION = 0x00C00000;
 const WS_THICKFRAME = 0x00040000;
+const WS_MAXIMIZE = 0x01000000;
 
 // EnumWindows returns front to back. Clip each top against windows above it.
 // Keep physical pixels until the one translation to desktop-local coordinates.
@@ -38,8 +39,9 @@ export function parseLedges(input, ownPids=[]) {
 export function isFullscreenApp({ notificationState = 0, foreground = null, monitor = null, ownPids = [] } = {}) {
   if (foreground && Number.isSafeInteger(foreground.pid) && ownPids.includes(foreground.pid)) return false;
   if (foreground?.className && SHELL_CLASSES.has(foreground.className)) return false;
-  // QUNS_BUSY (2), QUNS_RUNNING_D3D_FULL_SCREEN (3), QUNS_PRESENTATION_MODE (4)
-  if (notificationState === 2 || notificationState === 3 || notificationState === 4) return true;
+  // Only QUNS_RUNNING_D3D_FULL_SCREEN (3) and QUNS_PRESENTATION_MODE (4) are unconditionally fullscreen.
+  // QUNS_BUSY (2) is also reported by Windows for normal maximized apps when the taskbar auto-hides.
+  if (notificationState === 3 || notificationState === 4) return true;
   if (!foreground || foreground.visible === false || foreground.minimized || foreground.cloaked) return false;
   if (!monitor) return false;
   const { left, top, right, bottom, style = 0 } = foreground;
@@ -48,12 +50,14 @@ export function isFullscreenApp({ notificationState = 0, foreground = null, moni
   if (mr <= ml || mb <= mt || right <= left || bottom <= top) return false;
   const coversMonitor = left <= ml + 2 && top <= mt + 2 && right >= mr - 2 && bottom >= mb - 2;
   if (!coversMonitor) return false;
+  const hasCaption = (style & WS_CAPTION) === WS_CAPTION;
+  const hasThickFrame = (style & WS_THICKFRAME) !== 0;
+  const isMaximized = (style & WS_MAXIMIZE) !== 0;
+  if (isMaximized && hasCaption && hasThickFrame) return false;
   const hasWorkArea = [workLeft, workTop, workRight, workBottom].every(n => Number.isInteger(n));
   const taskbarVisible = hasWorkArea && (workLeft > ml || workTop > mt || workRight < mr || workBottom < mb);
   if (taskbarVisible) return true;
-  // If taskbar is auto-hidden (workArea == monitor), avoid flagging a regular framed maximized window.
-  const hasCaption = (style & WS_CAPTION) === WS_CAPTION;
-  const hasThickFrame = (style & WS_THICKFRAME) !== 0;
+  // If taskbar is auto-hidden (workArea == monitor), require a borderless / captionless fullscreen window.
   return !(hasCaption && hasThickFrame);
 }
 

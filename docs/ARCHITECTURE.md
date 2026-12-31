@@ -1,4 +1,4 @@
-# NekoGravity v2.0.0 架构
+# NekoGravity v2.1.0 架构
 
 [安装与使用](../README.md#install) · [皮肤规范](SKIN_SPEC.md) · [许可与署名](../NOTICE.md)
 
@@ -32,10 +32,10 @@ flowchart LR
 
 ## 从 AGY 开工到星米收工
 
-1. [hooks/input.mjs](../hooks/input.mjs) 解析输入，过滤可识别的私密、无痕、非工作和内部会话。异常或超时返回空对象，避免阻塞宿主。`SessionStart` 以只读方式提取最多 12 条有效工作记忆，序列化后的注入内容小于 1,500 字节。
-2. `PreInvocation` 和 `PreToolUse` 发出 `work`，`PostToolUse` 和 `PostInvocation` 续期。[activity.mjs](../hooks/activity.mjs) 从 `runtime.json` 读端口，向 `/api/pet/activity` 发送阶段、会话标识和工具名。单次活动信号有效 15 秒，`Stop` 发出 `idle` 清除它。
-3. 服务同时参考 AGY 本地索引的活跃会话和 RPC 返回的运行状态。三种信号有任意一种仍有效，就维持忙碌。原生面板通过 SSE 接收状态更新，并定时刷新。MCP App 在可见时每 8 秒轮询状态。
-4. [stop.mjs](../hooks/stop.mjs) 另写记事票据。常驻服务每秒尝试消费票据，将符合条件的事实增量写入 `work`。此步骤与任务状态更新独立。
+1. [hooks/input.mjs](../hooks/input.mjs) 解析输入，过滤可识别的私密、无痕、非工作和内部会话。异常或超时返回空对象，避免阻塞宿主。`SessionStart` 以只读方式优先拉取置顶项、最多提取 12 条有效工作记忆，序列化后的注入内容小于 1,500 字节。
+2. `PreInvocation` 和 `PreToolUse` 发出 `work` 信号（单次活动有效 35 秒，避免高频 `PostToolUse` 冷启）。[activity.mjs](../hooks/activity.mjs) 从 `runtime.json` 读端口，向 `/api/pet/activity` 发送阶段、会话标识和工具名。Sidecar 自动登记自身创建的内部对话 `cid`，忽略自触发工作态。
+3. 服务同时参考 AGY 本地索引的活跃会话（按 `mtimeMs+size` 缓存，3 秒降频轮询）和 RPC 返回的运行状态。三种信号有任意一种仍有效，就维持忙碌。原生面板通过 SSE 接收状态更新，并定时刷新；侧栏用户与桌宠均可按活跃度接收开工/完工冒泡。
+4. 单进程 [stop.mjs](../hooks/stop.mjs) 同时完成 `idle` 状态上报与记事票据落盘（落盘前先做规则脱敏）。常驻服务每秒消费票据，坏票据或过期票据自动移入 `tickets/quarantine/`（上限 20 滚动清理），避免阻塞后续票据。
 
 ## 端口与回环安全契约
 
@@ -58,26 +58,26 @@ flowchart LR
 
 ### 对话上下文
 
-[soul_chat.mjs](../lib/soul_chat.mjs) 先对用户输入做规则脱敏，并取当前分区最多 6 条相关记忆。两个模式都可以加入当前任务、最近几轮对话、产物名称及规则摘要。仅 `work` 模式额外按消息检索最多 3 条 AGY 原生历史片段。对话提示要求沿用当前 AGY 身份、规则和称呼，旧风格设置只作参考。
+[soul_chat.mjs](../lib/soul_chat.mjs) 先对用户输入做规则脱敏，注入当前分区最近 6–8 轮对话滑窗，并取当前分区最多 6 条相关记忆。两个模式都可以加入当前任务、最近几轮对话、产物名称及规则摘要。仅 `work` 模式额外按消息检索最多 3 条 AGY 原生历史片段。支持在偏好中切换 `flash_lite`（默认省额）与 `flash`（细腻回复），并复用 Sidecar 缓存额度跳过每次同步查询。
 
-在线时，客户端通过本机 AGY 创建带内部标记的临时会话，等待完成并读取最终回复，随后尝试删除该临时会话。清理失败可能留下会话。模型调用使用 AGY 的订阅和额度，回环通信不代表模型离线运行。未连上 AGY 时，界面会提示离线，互动、记忆和背包仍可用。
+在线时，客户端通过本机 AGY 创建带内部标记的临时会话（同步回调登记 `cid` 供活动检测排除），等待完成并提取最终回复（含 JSON 容错提取），随后尝试删除该临时会话。清理失败可能留下会话。模型调用使用 AGY 的订阅和额度，回环通信不代表模型离线运行。未连上 AGY 时，界面会提示离线，互动、记忆和背包仍可用。
 
-### 本地 SQLite WAL
+### 本地 SQLite WAL（Schema v3）
 
 [common.mjs](../lib/common.mjs) 依次检查 `NEKOGRAVITY_DATA_DIR`、`PLUGIN_DATA` 和 `ANTIGRAVITY_PLUGIN_DATA`，未指定时使用平台用户数据目录。[memory_db.mjs](../lib/memory_db.mjs) 通过 `node:sqlite` 打开 `memory.sqlite3`，启用 WAL、外键和 `synchronous=FULL`。同一数据库内有两套物理表。
 
 | 工作区 | 陪伴区 | 用途 |
 | --- | --- | --- |
-| `work_memories` | `chat_memories` | 正文、标签、检索词、状态和修订关系 |
+| `work_memories` | `chat_memories` | 正文、标签、检索词、置顶标记（`pinned`）、状态（`active`/`superseded`/`archived`）和修订关系 |
+| `work_chat_turns` | `chat_chat_turns` | 分区持久化的多轮星米对话滑窗（各区自动保留最近 60 条，脱敏入库） |
 | `work_fts` | `chat_fts` | 可用时启用的 FTS5 外部内容索引 |
 | `work_personas` | `chat_personas` | 各区风格偏好 |
-| `work_moods` | `chat_moods` | 动作和时间 |
 | `work_watermarks` | `chat_watermarks` | 按会话记录处理进度，原生增量同步使用工作区水位 |
 
-- **隔离与检索。** 表上的 `CHECK` 约束固定分区。记忆和标签脱敏后分词，FTS5 筛选候选项，再按匹配程度排序。缺少 FTS5 时扫描当前分区的有效条目。动作可跨界面显示，其他分区的气泡文字会被清空。
-- **修订与备份。** 更正在同一事务中将原条目标为 `superseded`，再插入通过 `supersedes_id` 关联的新条目。升级前备份，手动备份也会保存两个分区的完整快照和 SHA-256 清单。库损坏或版本不兼容时拒绝写入。
-- **原生记忆。** [agy_native.mjs](../lib/agy_native.mjs) 只读打开 `conversation_summaries.db`，按需读取会话记录、Markdown 产物与全局规则。历史查询优先用原生全文索引，再用标题和摘要补充。它不会改写历史库。
-- **增量同步。** [consolidator.mjs](../lib/consolidator.mjs) 根据会话水位提炼、去重，将事实写入插件自己的 `work`。常驻模式启用原生轮询和自动记事时，启动约 6 秒后首次扫描，此后约每 5 分钟扫描一次。关闭自动记事会跳过自动提炼，仍可手动同步。
+- **隔离与检索。** 表上的 `CHECK` 约束固定分区。记忆和标签脱敏后分词，FTS5 筛选候选项，再按置顶与匹配程度排序。情绪动作改走内存环缓冲，避免高频写库。动作可跨界面显示，其他分区的气泡文字会被清空。
+- **修订、归档与备份。** 更正在同一事务中将原条目标为 `superseded`，再插入通过 `supersedes_id` 关联的新条目；删除采用软归档 `status='archived'` 保留溯源；`snapshots/` 自动轮转仅保留最近 5 份。库损坏或版本不兼容时拒绝写入。
+- **原生记忆。** [agy_native.mjs](../lib/agy_native.mjs) 只读打开 `conversation_summaries.db`，按需读取会话记录、Markdown 产物与全局规则。侧栏「偏好与记事」内嵌 AGY 原生历史检索、产物预览与一键同步/导入面板。它不会改写历史库。
+- **增量同步。** [consolidator.mjs](../lib/consolidator.mjs) 过滤疑问句与临时报错/命令排查句，根据会话水位提炼、去重，将事实写入插件自己的 `work`。常驻模式启用原生轮询和自动记事时，启动约 6 秒后首次扫描，此后约每 5 分钟扫描一次。关闭自动记事会跳过自动提炼，仍可手动同步。
 
 `Stop` 票据可含记录路径和末次输入的前 1,024 个字符。票据在提炼、脱敏之前写入，成功处理后删除，处理异常可能保留。关闭自动记事不会阻止钩子生成票据。不要向会话提供密钥，也不要公开票据或数据库快照。
 
@@ -106,7 +106,7 @@ flowchart LR
 
 **收纳。** 侧栏与 MCP App 提交文件名和字节，来源路径记为 `null`。桌宠拖入本机文件时可以获得路径，默认复制。按住 Shift 或启用「拖入移动」会请求移动，程序在提交副本后复核源文件指纹及两端 SHA-256，确认一致才尝试删除原件。删除结果见 `original_removed`。
 
-**取回。** 先核验副本摘要，再选择有效原目录或桌面。重名时生成新文件名并使用排他复制，避免覆盖。写入目标前先记录 `pending`，复制后再次校验目标与副本。成功时将条目从 `stored` 改为 `returned`，清除 `pending`。条目从列表消失不意味着底层副本已擦除。
+**取回与空间回收。** 先核验副本摘要，再选择有效原目录或桌面。重名时生成带 `_星米取回_` 的新文件名并使用排他复制，避免覆盖。写入目标前先记录 `pending`，复制后再次校验目标与副本。成功时将条目从 `stored` 改为 `returned`，清除 `pending`。`vault.purgeReturned(maxAgeMs)` 与 `/api/vault/purge` 可安全回收已取回副本磁盘空间（启动时自动清理 7 天前残留物理副本），同时保留账本幂等记录。Windows 路径校验精确区分 OneDrive 云同步占位符与危险符号链接/目录穿越。
 
 **重试。** 账本通过锁串行更新，使用临时文件原子替换并保留上版 `ledger.json.bak`。同一 `operation_id` 与相同请求可复用回执，参数冲突会被拒绝。账本记录的文件名和路径、实际文件内容都属于私有数据。
 
@@ -115,8 +115,8 @@ flowchart LR
 1. **动作选择。** [behavior.js](../sidecars/nekogravity/renderer/behavior.js) 处理任务、触摸、拖动、投喂和睡眠状态。[rig.js](../sidecars/nekogravity/renderer/rig.js) 加载 WebP 与几何信息，再尝试加载视频清单。原生侧栏和桌宠共用这条路径。MCP App 独立使用单个视频元素，通过 `app_get_clip` 和 `app_get_poster` 取材。
 2. **双视频切换。** [VideoRig](../sidecars/nekogravity/renderer/video_rig.js) 使用两个静音 `<video>` 槽，当前槽继续显示，待播槽完成播放启动、尺寸和 Alpha 检查后才接替。请求序号阻止过期回调覆盖新动作。优先用视频帧回调，缺失时用动画帧按时间采样。循环回跳可用缓存首帧填补空隙，单次动作保留尾帧。解码失败、超时或透明度异常时回退到静态立绘。
 3. **合成。** `RigidSurface` 优先使用 WebGL2，无法取得上下文时使用 Canvas2D。普通切换默认交叉淡化 180 ms，工作和坐姿进出片段用 60 ms，涉及睡眠时至少 360 ms。镜像翻转时跳过混合。锚点和画布规格见 [SKIN_SPEC.md](SKIN_SPEC.md)。
-4. **命中。** `alphaMap` 缓存原分辨率 Alpha 和 8×8 像素块占用表。`opaqueAt` 反算平移、镜像及横纵缩放，先排除空块，再检查当前帧对应像素是否满足 `Alpha > 20`。桌宠同时考虑菜单、输入框和拖拽捕获，主进程用 `setIgnoreMouseEvents` 让其余区域穿透。
-5. **落脚。** Windows 上的 [win32_ledges.mjs](../sidecars/nekogravity/lib/win32_ledges.mjs) 在 Node 26+ 下优先通过 `node:ffi` 枚举窗口并读取 DWM 边界；在无 `node:ffi` 的 Node 22.16+ / 24 LTS 下自动回退至常驻隐藏 Win32 探针，同样排除自身、最小化、隐藏及工具窗口，再扣除被前景窗口遮挡的区段。其他平台不提供原生窗沿。桌宠可用 `Ctrl+Alt+N` 显隐，返回侧栏时撤销桌宠权限并停止进程。
+4. **命中与局部画布。** `VideoRig` 保留首帧全量透明通道校验，后续帧采用按需 1/4 降采样（仅坐标落入 `bodyBox` 时触发），桌宠主 `<canvas class="actor">` 收窄为跟随角色的局部画布 + `translate3d`，隐藏或切视图时彻底停掉 `rAF` 与光标轮询。主进程用 `setIgnoreMouseEvents` 让透明区穿透。
+5. **托盘、免打扰与落脚。** 桌宠挂载系统托盘图标（左键显隐，右键切换显隐/回侧栏/静音/全屏免打扰/藏半小时/退出），默认开启全屏应用免打扰（检测全屏游戏/视频/演示自动暂隐并在退出后恢复）。Windows 上的 [win32_ledges.mjs](../sidecars/nekogravity/lib/win32_ledges.mjs) 在 Node 26+ 下优先使用 `node:ffi`，在 Node 22.16+ / 24 LTS 下合并主屏缩放、窗沿与全屏检测为单一常驻异步 Win32 探针，零阻塞启动。`Patrol` 支持可选的 `autoLedge` 自主爬窗沿开关（默认关闭）。
 
 ## 验证入口
 
