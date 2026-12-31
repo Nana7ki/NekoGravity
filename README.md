@@ -14,10 +14,15 @@
   <img alt="Antigravity Plugin" src="https://img.shields.io/badge/Antigravity-Plugin-4263a8">
   <img alt="Node.js 22+ / 26（安装需 26+）" src="https://img.shields.io/badge/Node.js%2022%2B%20%2F%2026-%E5%AE%89%E8%A3%85%E9%9C%80%2026%2B-287858">
   <a href="NOTICE.md"><img alt="MIT Code / CC BY-NC-SA 4.0 Art" src="https://img.shields.io/badge/MIT%20Code-CC%20BY--NC--SA%204.0%20Art-884a79"></a>
+  <a href="https://www.bilibili.com/video/BV1pu26zHEJm"><img alt="Bilibili 演示视频" src="https://img.shields.io/badge/Bilibili-%E6%BC%94%E7%A4%BA%E8%A7%86%E9%A2%91-fb7299"></a>
 </p>
 <p align="center">
-  <a href="#install">三步安装</a> · <a href="#screenshots">看星米</a> · <a href="#privacy">数据与隐私</a> · <a href="docs/ARCHITECTURE.md">架构</a> · <a href="docs/SKIN_SPEC.md">皮肤规范</a> · <a href="CHANGELOG.md">更新日志</a> · <a href="#english">English</a>
+  <a href="https://www.bilibili.com/video/BV1pu26zHEJm">B站演示视频</a> · <a href="#install">三步安装</a> · <a href="#screenshots">更多截图</a> · <a href="#privacy">数据与隐私</a> · <a href="docs/ARCHITECTURE.md">架构</a> · <a href="docs/SKIN_SPEC.md">皮肤规范</a> · <a href="CHANGELOG.md">更新日志</a> · <a href="#english">English</a>
 </p>
+
+| ✨ 透明动作动态预览（待机 · 摸头 · 开心） | 🖥️ AGY 原生侧边栏与互动舞台 |
+| :---: | :---: |
+| <img src="docs/screenshots/v2_hero_demo.gif" width="320" alt="星米待机、摸头与开心动态预览"> | <img src="docs/screenshots/v2_panel_chat.png" width="300" alt="星米侧边栏、互动舞台和对话输入框"> |
 
 <a id="install"></a>
 
@@ -44,15 +49,11 @@ Windows 安装时可按提示选 `Y` 预装共享 Electron 运行时。也可以
 
 ## 看星米
 
-左图是陪伴对话，右图展示背包和「偏好与记事」。图中的对话、额度和文件仅作界面示例。
+下图展示背包与「偏好与记事」视图，以及 20 段透明 WebM 高清动作预览台。图中的对话、额度和文件仅作界面示例。
 
-| 侧边栏主界面与星米舞台 | 背包与偏好记事 |
+| 背包与偏好记事 | 20 段透明 WebM 高清动作预览台 |
 | :---: | :---: |
-| ![星米侧边栏、互动舞台和对话输入框](docs/screenshots/v2_panel_chat.png) | ![星米的背包与偏好记事视图](docs/screenshots/v2_panel_vault_prefs.png) |
-
-**20 段透明 WebM 高清动作预览台**
-
-![动作预览台，可切换背景查看透明边缘](docs/screenshots/v2_stage_gallery.png)
+| <img src="docs/screenshots/v2_panel_vault_prefs.png" width="280" alt="星米的背包与偏好记事视图"> | <img src="docs/screenshots/v2_stage_gallery.png" width="540" alt="动作预览台，可切换背景查看透明边缘"> |
 
 <details>
 <summary>展开高清动画代表帧总览</summary>
@@ -136,7 +137,7 @@ python -B -X utf8 tools/release.py --runtime
 
 ## English Summary
 
-**NekoGravity** brings Xingmi to Google Antigravity as a native sidebar companion and an optional floating desktop pet. She reacts to task activity, keeps work and companion notes in separate tables, and stores file copies locally. Model replies use your existing AGY session service and subscription. No separate API key is needed.
+**NekoGravity** brings Xingmi to Google Antigravity as a native sidebar companion and an optional floating desktop pet ([Demo video on Bilibili](https://www.bilibili.com/video/BV1pu26zHEJm)). She reacts to task activity, keeps work and companion notes in separate tables, and stores file copies locally. Model replies use your existing AGY session service and subscription. No separate API key is needed.
 
 1. Install **Node.js 26+** and extract `NekoGravity-2.0.0-agy-plugin.zip`.
 2. Run `node install.mjs install` in the extracted folder.
