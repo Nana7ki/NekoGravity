@@ -71,7 +71,7 @@ test('upgrade snapshots preserve prior version, manual backup SHA and downgrade 
   assert.equal(fs.readdirSync(m.snapshots).length,4);
   for (const name of manifests) {
     const info=JSON.parse(fs.readFileSync(path.join(m.snapshots,name)));
-    assert.equal(info.version,info.id===manual.id ? 2 : 1);
+    assert.equal(info.version,info.id===manual.id ? 3 : 1);
     const file=path.join(m.snapshots,info.id+'.sqlite3');
     assert.equal(sha256(fs.readFileSync(file)),info.sha256);
     const snap=new DatabaseSync(file,{readOnly:true});
@@ -79,6 +79,43 @@ test('upgrade snapshots preserve prior version, manual backup SHA and downgrade 
     snap.close();
   }
   await assert.rejects(openMemory(dir,{targetVersion:1}),MemoryCorruptError);
+  await assert.rejects(openMemory(dir,{targetVersion:2}),MemoryCorruptError);
+});
+test('v2 to v3 migration preserves correction chains and enforces partitioned chat_turns window',async t=>{
+  const dir=sandbox(t);
+  const v2=await openMemory(dir,{targetVersion:2});
+  const first=v2.append('work','旧架构结论');
+  v2.correct('work',first.id,'新架构结论');
+  v2.append('chat','陪伴小事');
+  v2.close();
+
+  const m=await openMemory(dir);
+  t.after(()=>m.close());
+  assert.equal(m.version,3);
+  assert.equal(m.search('work','新架构').length,1);
+  assert.equal(m.timeline('work').length,2);
+  assert.equal(m.search('chat','陪伴小事').length,1);
+
+  for (const p of ['work','chat']) {
+    m.appendChatTurn(p,'user',`hello ${p} token=hidden_chat_text`);
+    m.appendChatTurn(p,'assistant',`reply ${p}`,'happy');
+    assert.throws(()=>m.db.exec(`UPDATE ${p}_chat_turns SET partition='${p==='chat'?'work':'chat'}'`),/CHECK/);
+  }
+  const workHist=m.chatHistory('work');
+  assert.equal(workHist.length,2);
+  assert.doesNotMatch(workHist[0].text,/hidden_chat_text/);
+  assert.match(workHist[0].text,/\[REDACTED\]/);
+  assert.equal(workHist[1].action,'happy');
+
+  for (let i=0;i<65;i++) m.appendChatTurn('chat',i%2===0?'user':'assistant','msg-'+i);
+  const chatHist=m.chatHistory('chat');
+  assert.equal(chatHist.length,60);
+  assert.equal(chatHist[0].text,'msg-5');
+  assert.equal(chatHist.at(-1).text,'msg-64');
+
+  assert.equal(m.clearChatHistory('work').cleared,2);
+  assert.deepEqual(m.chatHistory('work'),[]);
+  assert.equal(m.chatHistory('chat').length,60);
 });
 test('missing main with WAL, SHM or snapshots never reinitializes',async t=>{
   for (const name of ['memory.sqlite3-wal','memory.sqlite3-shm','snapshots/old.json']) {

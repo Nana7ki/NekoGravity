@@ -346,6 +346,12 @@ canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:non
   background:#ffffff09;
   border-color:#ffffff14;
 }
+.clear-chat-btn {
+  margin-left:auto;
+  color:var(--mute);
+}
+.clear-chat-btn:hover { color:#ece6ff }
+.sub-title { margin-top:4px }
 .composer-row { display:flex; align-items:center; gap:8px }
 input,textarea,select {
   width:100%;

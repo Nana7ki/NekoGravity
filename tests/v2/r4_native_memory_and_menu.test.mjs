@@ -380,3 +380,106 @@ test('desktop preload/main allow pet/interact & mode, forbid external browser po
   }
   assert.ok(!panelHtml.includes('memory-native'), 'panel should not expose raw AGY memory search admin console');
 });
+
+test('WP2: sidecar ignores internal chat CID activity, persists chat history/model, and emits panel-only proactive bubbles by activityLevel', async t => {
+  const base = sandbox(t);
+  const dir = path.join(base, 'data');
+  const desktop = path.join(base, 'desktop');
+  fs.mkdirSync(desktop);
+  const { agyRoot } = createFakeAgyHome(base, { running: false });
+
+  let registeredCidHook = null;
+  let nextInternalCid = 'soul-cid-001';
+  const fakeRpc = {
+    online: true,
+    onInternalCid(fn) { registeredCidHook = fn; },
+    async getStatus() { return {}; },
+    async retrieveUserQuotaSummary() { return { groups: [] }; },
+    async listConversations() { return []; },
+    async prompt(_text, _session, opts) {
+      registeredCidHook?.(nextInternalCid);
+      return { reply_text: `收到(${opts?.model || 'flash_lite'})`, action: 'happy' };
+    },
+  };
+
+  let app = await startSidecar({
+    dir, desktop, watch: false, native: false, agyRoot, pollNative: true, rpc: fakeRpc,
+    longWorkMs: 80, minWorkMs: 25, announceCooldownMs: 0, doneCooldownMs: 0,
+  });
+  const sseAbort = new AbortController();
+  let reader = null;
+  try {
+    const post = async (route, body = {}, expected = 200) => {
+      const res = await fetch(`http://127.0.0.1:${app.port}/api/${route}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      assert.equal(res.status, expected, route);
+      return res.json();
+    };
+
+    // Chat persists history and registers internal CID
+    await post('settings', { chatModel: 'flash' });
+    const r1 = await post('chat', { partition: 'chat', text: '今天天气不错' });
+    assert.equal(r1.reply_text, '收到(flash)');
+    const hist1 = await post('chat/history', { partition: 'chat' });
+    assert.equal(hist1.items.length, 2);
+    assert.equal(hist1.items[0].text, '今天天气不错');
+    assert.equal(hist1.items[1].text, '收到(flash)');
+
+    // Activity hook with the internal chat CID must be ignored (no false working state)
+    const ignored = await post('pet/activity', { phase: 'work', cid: nextInternalCid });
+    assert.equal(ignored.ignored, true);
+    assert.equal(ignored.active, false);
+
+    // Clear history works per partition
+    const cleared = await post('chat/clear', { partition: 'chat' });
+    assert.equal(cleared.cleared, 2);
+    assert.deepEqual((await post('chat/history', { partition: 'chat' })).items, []);
+
+    // Connect a panel-only SSE client (live.active is false) to test proactive work bubbles
+    const sse = await fetch(`http://127.0.0.1:${app.port}/api/events?partition=chat`, { signal: sseAbort.signal });
+    reader = sse.body.getReader();
+    await reader.read(); // initial snapshot
+
+    // quiet: silent on both work_start and work_done
+    await post('settings', { activityLevel: 'quiet' });
+    const quietPetId = (await post('status', { partition: 'chat' })).pet.id;
+    await post('pet/activity', { phase: 'work', cid: 'user-work-1' });
+    await new Promise(r => setTimeout(r, 100));
+    await post('pet/activity', { phase: 'idle', cid: 'user-work-1' });
+    assert.equal((await post('status', { partition: 'chat' })).pet.id, quietPetId);
+
+    // balanced: silent on work_start, silent on short work_done, speaks on long work_done
+    await post('settings', { activityLevel: 'balanced' });
+    const balPetId = (await post('status', { partition: 'chat' })).pet.id;
+    await post('pet/activity', { phase: 'work', cid: 'user-work-2' });
+    assert.equal((await post('status', { partition: 'chat' })).pet.id, balPetId);
+    await new Promise(r => setTimeout(r, 100));
+    await post('pet/activity', { phase: 'idle', cid: 'user-work-2' });
+    const afterBalDone = await post('status', { partition: 'chat' });
+    assert.notEqual(afterBalDone.pet.id, balPetId);
+    assert.equal(afterBalDone.pet.workAnnouncement, true);
+    assert.ok(afterBalDone.pet.bubble.length > 0);
+
+    // lively: speaks on both work_start and work_done
+    await post('settings', { activityLevel: 'lively' });
+    const livPetId = (await post('status', { partition: 'chat' })).pet.id;
+    await post('pet/activity', { phase: 'work', cid: 'user-work-3' });
+    const afterLivStart = await post('status', { partition: 'chat' });
+    assert.notEqual(afterLivStart.pet.id, livPetId);
+    assert.equal(afterLivStart.pet.action, 'working');
+    assert.ok(afterLivStart.pet.bubble.length > 0);
+    await new Promise(r => setTimeout(r, 40));
+    await post('pet/activity', { phase: 'idle', cid: 'user-work-3' });
+    const afterLivDone = await post('status', { partition: 'chat' });
+    assert.notEqual(afterLivDone.pet.id, afterLivStart.pet.id);
+    assert.equal(afterLivDone.pet.action, 'happy');
+    assert.ok(afterLivDone.pet.bubble.length > 0);
+  } finally {
+    sseAbort.abort();
+    await reader?.cancel().catch(() => {});
+    await app.close();
+  }
+});

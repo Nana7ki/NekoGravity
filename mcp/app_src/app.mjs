@@ -9,7 +9,8 @@ const app=new App({name:'NekoGravity',version:'2.0.1'},{});
 let ready=false,part='chat',view='chat',mode='sidecar_panel',statusSeq=0;
 let working=false,lastPet,noticeTimer,tapSeq=0;
 const picker=new TapPicker();
-const rooms={chat:{log:[],draft:''},work:{log:[],draft:''}};
+const rooms={chat:{log:[],draft:'',loaded:false},work:{log:[],draft:'',loaded:false}};
+let historySeq=0;
 
 function element(tag,text,cls) {
   const node=document.createElement(tag);
@@ -18,7 +19,7 @@ function element(tag,text,cls) {
   return node;
 }
 function mark(key,value) {
-  for (const b of all('button[data-'+key+']')) b.setAttribute('aria-pressed',String(b.dataset[key]===value));
+  for (const b of all('button[data-'+key+']')) b.setAttribute('aria-pressed',String(b.getAttribute('data-'+key)===value));
 }
 function notice(message) {
   clearTimeout(noticeTimer);
@@ -237,14 +238,26 @@ function showStatus(state) {
   badge(state.vaultCount);
   quota(state.quota);
   mark('level',state.settings.activityLevel);
+  mark('chat-model',state.chatModel||'flash_lite');
   $('auto').checked=state.settings.autoMemory;
   $('noteTitle').textContent=(part==='work'?'工作':'陪伴')+'记事 · '+state.memory.count+' 条';
   const pet=state.pet;
-  if (pet?.partition===part && !skipTap(pet) && pet.id!==lastPet && !rooms[part].pending && pose===(wasWorking?'working':'idle')) {
+  if ((pet?.partition===part || pet?.workAnnouncement) && !skipTap(pet) && pet.id!==lastPet && !rooms[part].pending && pose===(wasWorking?'working':'idle')) {
     play(pet.action);
     if (pet.bubble) say(pet.bubble);
   } else if (working!==wasWorking && !rooms[part].pending && (pose==='idle' || pose==='working')) rest();
   lastPet=pet?.id;
+}
+async function loadHistory(p=part,force=false) {
+  if (!ready || (!force && rooms[p].loaded)) return;
+  const seq=++historySeq;
+  try {
+    const {items=[]}=await api('chat_history',{limit:60},p);
+    if (seq!==historySeq) return;
+    rooms[p].loaded=true;
+    rooms[p].log=items.map(item=>({text:item.text,mine:item.role==='user'}));
+    if (p===part) renderLog();
+  } catch { /* ignore transient history fetch failure */ }
 }
 async function refresh() {
   if (!ready || document.hidden) return;
@@ -278,7 +291,16 @@ function switchPart(next) {
   renderLog();
   if (ready) rest();
   refresh();
+  loadHistory(part);
 }
+bind($('clear-chat'),'click',async()=>{
+  const p=part;
+  await api('chat_clear',{},p);
+  rooms[p].log=[];
+  rooms[p].loaded=true;
+  if (p===part) renderLog();
+  notice('已清空当前对话。');
+});
 for (const b of all('[data-part]')) bind(b,'click',()=>switchPart(b.dataset.part));
 async function setMode(next) {
   const buttons=[$('desktop'),...all('[data-mode]')];
@@ -356,6 +378,12 @@ for (const event of ['drop','dragover']) window.addEventListener(event,e=>e.prev
 for (const b of all('[data-level]')) bind(b,'click',async()=>{
   const settings=await api('settings',{activityLevel:b.dataset.level});
   mark('level',settings.activityLevel);
+});
+for (const b of all('[data-chat-model]')) bind(b,'click',async()=>{
+  const next=b.getAttribute('data-chat-model');
+  await api('settings',{chatModel:next});
+  mark('chat-model',next);
+  notice(next==='flash'?'已切到 Flash 细腻模式。':'已切回 Flash Lite 轻快省额模式。');
 });
 bind($('auto'),'change',async()=>{
   const autoMemory=$('auto').checked;
@@ -454,6 +482,7 @@ async function init() {
   play('idle',false);
   if (working) rest();
   refresh();
+  loadHistory(part);
   if (view!=='chat') await navigate(view);
 }
 init().catch(()=>{

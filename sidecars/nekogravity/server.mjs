@@ -9,7 +9,7 @@ import { atomicWrite, dataDir, object, partition, strictJSON } from '../../lib/c
 import { checkChain, prepareDir, redact } from '../../lib/redactor.mjs';
 import { openMemory } from '../../lib/memory_db.mjs';
 import { Vault, LedgerRecoveryNeededError, LedgerCorruptError, ConflictError, IntegrityError } from '../../lib/vault.mjs';
-import { AgyRPC, AgyError } from '../../lib/agy_rpc.mjs';
+import { AgyRPC, AgyError, CHAT_MODELS } from '../../lib/agy_rpc.mjs';
 import { soulChat, craftLiveReaction, actions } from '../../lib/soul_chat.mjs';
 import { consolidateFromNativeSessions, consolidateTicket } from '../../lib/consolidator.mjs';
 import { defaultAgyRoot, detectAgyActivity, readLiveAgyContext } from '../../lib/agy_native.mjs';
@@ -26,16 +26,18 @@ const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charse
   '.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.webp':'image/webp','.png':'image/png'};
 const readonly = new Set(['/api/status','/api/memory/search','/api/memory/timeline','/api/memory/status',
   '/api/vault/list','/api/persona/get','/api/pet/state','/api/quota','/api/settings',
+  '/api/chat/history',
   '/api/agy/memory/status','/api/agy/memory/search','/api/agy/memory/artifacts']);
 const toolPaths = new Map(tools.map(t=>['/api/'+t.name.replaceAll('_','/'),t.name]));
 const routes = new Set([...readonly,...toolPaths.keys(),'/api/memory/backup','/api/persona/set',
-  '/api/vault/swallow','/api/vault/spit','/api/chat','/api/skin','/api/mode','/api/events-ticket',
+  '/api/vault/swallow','/api/vault/spit','/api/chat','/api/chat/clear','/api/skin','/api/mode','/api/events-ticket',
   '/api/agy/memory/sync','/api/agy/memory/import','/api/pet/interact']);
-const mcpAppRoutes = new Set(['/api/status','/api/chat','/api/pet/interact','/api/mode','/api/settings',
+const mcpAppRoutes = new Set(['/api/status','/api/chat','/api/chat/history','/api/chat/clear','/api/pet/interact','/api/mode','/api/settings',
   '/api/vault/list','/api/vault/swallow','/api/vault/spit','/api/memory/search','/api/memory/append',
   '/api/memory/correct','/api/memory/backup','/api/persona/set']);
 const ACTIVITY_LEVELS = new Set(['quiet','balanced','lively']);
 const WORK_TTL_MS = 35000;
+const INTERNAL_CID_TTL_MS = 10 * 60 * 1000;
 
 function asset(url) {
   if (url==='/') return path.join(here,'panel/index.html');
@@ -74,6 +76,7 @@ async function bodyOf(req,route) {
 
 function drainTickets(dir,store,options={}) {
   let changed = false;
+  const isInternal = typeof options.isInternalCid === 'function' ? options.isInternalCid : () => false;
   try {
     for (const name of fs.readdirSync(dir).filter(n=>/^[a-f0-9-]{36}\.json$/.test(n)).slice(0,128)) {
       try {
@@ -81,7 +84,11 @@ function drainTickets(dir,store,options={}) {
         if (checkChain(file).size>16384) continue;
         const row = strictJSON(fs.readFileSync(file));
         const {cid,time} = row;
-        if (!Number.isSafeInteger(time) || typeof cid!=='string' || /^__nekogravity_/i.test(cid)) continue;
+        if (!Number.isSafeInteger(time) || typeof cid!=='string') continue;
+        if (/^__nekogravity_/i.test(cid) || isInternal(cid)) {
+          fs.unlinkSync(file);
+          continue;
+        }
         const result = consolidateTicket(row,store,options);
         if (result?.added>0) changed = true;
         fs.unlinkSync(file);
@@ -94,13 +101,18 @@ function drainTickets(dir,store,options={}) {
 function service(dir,store,vault,rpc,drivers,options={}) {
   const agyRoot = options.agyRoot || defaultAgyRoot();
   const pollNative = options.pollNative !== false;
+  const longWorkMs = Number.isFinite(options.longWorkMs) ? options.longWorkMs : 10000;
+  const minWorkMs = Number.isFinite(options.minWorkMs) ? options.minWorkMs : 4000;
+  const startCooldownMs = Number.isFinite(options.announceCooldownMs) ? options.announceCooldownMs : 25000;
+  const doneCooldownMs = Number.isFinite(options.doneCooldownMs) ? options.doneCooldownMs : 12000;
   const settings = path.join(dir,'panel.json');
   const prefsFile = path.join(dir,'settings.json');
-  let activityLevel = 'balanced', autoMemory = true, petHeight = 320, muted = false;
+  let activityLevel = 'balanced', autoMemory = true, petHeight = 320, muted = false, chatModel = 'flash_lite';
   const savePrefs = ()=>{
     const payload = {activityLevel,autoMemory};
     if (petHeight !== 320) payload.petHeight = petHeight;
     if (muted) payload.muted = muted;
+    if (chatModel !== 'flash_lite') payload.chatModel = chatModel;
     atomicWrite(prefsFile,JSON.stringify(payload));
   };
   // Old preferences described a placeholder. They must never trigger CDP or
@@ -117,14 +129,41 @@ function service(dir,store,vault,rpc,drivers,options={}) {
       if (typeof saved.autoMemory==='boolean') autoMemory=saved.autoMemory;
       if (Number.isInteger(saved.petHeight) && saved.petHeight>=200 && saved.petHeight<=520) petHeight=saved.petHeight;
       if (typeof saved.muted==='boolean') muted=saved.muted;
+      if (typeof saved.chatModel==='string' && CHAT_MODELS.has(saved.chatModel)) chatModel=saved.chatModel;
     }
   }
+  const internalCids = new Map();
+  function pruneInternalCids(now = Date.now()) {
+    for (const [id, exp] of internalCids) if (exp <= now) internalCids.delete(id);
+  }
+  function registerInternalCid(cid) {
+    if (typeof cid !== 'string' || !cid) return;
+    const now = Date.now();
+    pruneInternalCids(now);
+    internalCids.set(cid, now + INTERNAL_CID_TTL_MS);
+    if (internalCids.size > 256) internalCids.delete(internalCids.keys().next().value);
+  }
+  function isInternalCid(cid) {
+    if (typeof cid !== 'string' || !cid) return false;
+    if (/^__nekogravity_/i.test(cid)) return true;
+    const exp = internalCids.get(cid);
+    if (!exp) return false;
+    if (exp <= Date.now()) { internalCids.delete(cid); return false; }
+    return true;
+  }
+  if (typeof rpc?.onInternalCid === 'function') rpc.onInternalCid(registerInternalCid);
   let workUntil = 0, workActive = false;
   let nativeActivity = {available:false,active:false,runningCount:0,sessions:[]};
   let rpcActive = false;
   let cachedLive = null, cachedLiveAt = 0;
   let announcementSeq = 0;
   let workStartedAt = 0, lastAnnouncedAt = 0, lastActiveTaskTitle = '';
+  function probeNativeActivity(now = Date.now()) {
+    const probed = detectAgyActivity({agyRoot,now});
+    if (!probed.sessions?.length || !internalCids.size) return probed;
+    const sessions = probed.sessions.filter(s => !isInternalCid(s.id));
+    return {...probed, sessions, runningCount: sessions.length, active: sessions.length > 0};
+  }
   function getLiveContext(force = false, now = Date.now()) {
     if (!pollNative && !force && !cachedLive) {
       return {available:false,active:false,runningCount:0,currentTask:null,lastUser:'',lastAgent:'',recentTurns:[],recentArtifacts:[],recentTopics:[],rulesSummary:''};
@@ -155,34 +194,60 @@ function service(dir,store,vault,rpc,drivers,options={}) {
       sessions: nativeActivity.sessions || [],
     };
   }
+  function maybeAnnounceActivity(prev, nextActive, now) {
+    const hasAudience = Boolean(live.active || clients.size > 0);
+    if (!prev && nextActive) {
+      workStartedAt = now;
+      if (pollNative && hasAudience && activityLevel === 'lively' && now - lastAnnouncedAt >= startCooldownMs) {
+        const ctx = getLiveContext(true, now);
+        const reaction = craftLiveReaction({liveContext:ctx,event:'work_start',seed:++announcementSeq});
+        lastAnnouncedAt = now;
+        express('work',reaction.action,reaction.bubble,{workAnnouncement:true});
+        return true;
+      }
+    } else if (prev && !nextActive) {
+      const workedMs = workStartedAt ? now - workStartedAt : 0;
+      workStartedAt = 0;
+      const neededMs = activityLevel === 'balanced' ? longWorkMs : minWorkMs;
+      if (pollNative && hasAudience && activityLevel !== 'quiet' && workedMs >= neededMs && now - lastAnnouncedAt >= doneCooldownMs) {
+        const ctx = getLiveContext(true, now);
+        if (!ctx.currentTask && lastActiveTaskTitle) ctx.currentTask = {title:lastActiveTaskTitle,workspace:'',running:false};
+        const reaction = craftLiveReaction({liveContext:ctx,event:'work_done',seed:++announcementSeq});
+        lastAnnouncedAt = now;
+        express('work',reaction.action,reaction.bubble,{workAnnouncement:true});
+        return true;
+      }
+    }
+    return false;
+  }
   function setActivity(args={}) {
     const phase = args?.phase;
-    const prev = currentActivity().active;
+    if (phase!=='work' && phase!=='idle') throw new TypeError();
+    const now = Date.now();
+    if (typeof args?.cid === 'string' && args.cid && isInternalCid(args.cid)) {
+      const cur = currentActivity(now);
+      return {active:cur.active,until:cur.until,source:cur.source,ignored:true};
+    }
+    const prev = currentActivity(now).active;
     if (phase==='work') {
-      const now = Date.now();
       workActive = true;
       workUntil = now + WORK_TTL_MS;
-      if (!prev) workStartedAt = now;
       const next = currentActivity(now);
-      if (!prev && next.active) publish();
+      if (!maybeAnnounceActivity(prev, next.active, now) && !prev && next.active) publish();
       return {active:next.active,until:next.until,source:next.source};
     }
-    if (phase==='idle') {
-      const now = Date.now();
-      workActive = false;
-      workUntil = 0;
-      if (pollNative) {
-        const probed = detectAgyActivity({agyRoot,now});
-        if (probed.active !== nativeActivity.active || probed.runningCount !== nativeActivity.runningCount) {
-          cachedLiveAt = 0;
-        }
-        nativeActivity = probed;
+    workActive = false;
+    workUntil = 0;
+    if (pollNative) {
+      const probed = probeNativeActivity(now);
+      if (probed.active !== nativeActivity.active || probed.runningCount !== nativeActivity.runningCount) {
+        cachedLiveAt = 0;
       }
-      const next = currentActivity(now);
-      if (prev !== next.active) publish();
-      return {active:next.active,until:next.until,source:next.source};
+      nativeActivity = probed;
     }
-    throw new TypeError();
+    const next = currentActivity(now);
+    if (!maybeAnnounceActivity(prev, next.active, now) && prev !== next.active) publish();
+    return {active:next.active,until:next.until,source:next.source};
   }
   function tickActivity({probeNative = true} = {}) {
     const now = Date.now();
@@ -194,7 +259,7 @@ function service(dir,store,vault,rpc,drivers,options={}) {
       changed = true;
     }
     if (pollNative && probeNative) {
-      const probed = detectAgyActivity({agyRoot,now});
+      const probed = probeNativeActivity(now);
       const sigChanged = probed.active !== nativeActivity.active ||
         probed.runningCount !== nativeActivity.runningCount;
       nativeActivity = probed;
@@ -205,27 +270,7 @@ function service(dir,store,vault,rpc,drivers,options={}) {
       }
     }
     const nextActive = currentActivity(now).active;
-    if (!prev && nextActive) {
-      workStartedAt = now;
-      if (pollNative && now - lastAnnouncedAt > 25000 && live.active) {
-        const ctx = getLiveContext(true, now);
-        const reaction = craftLiveReaction({liveContext:ctx,event:'work_start',seed:++announcementSeq});
-        lastAnnouncedAt = now;
-        express('work',reaction.action,reaction.bubble);
-        return;
-      }
-    } else if (prev && !nextActive) {
-      const workedMs = workStartedAt ? now - workStartedAt : 0;
-      workStartedAt = 0;
-      if (pollNative && workedMs >= 4000 && now - lastAnnouncedAt > 12000 && live.active) {
-        const ctx = getLiveContext(true, now);
-        if (!ctx.currentTask && lastActiveTaskTitle) ctx.currentTask = {title:lastActiveTaskTitle,workspace:'',running:false};
-        const reaction = craftLiveReaction({liveContext:ctx,event:'work_done',seed:++announcementSeq});
-        lastAnnouncedAt = now;
-        express('work',reaction.action,reaction.bubble);
-        return;
-      }
-    }
+    if (maybeAnnounceActivity(prev, nextActive, now)) return;
     if (changed && nextActive !== prev) publish();
     else if (changed && pollNative && nativeActivity.active) publish();
   }
@@ -264,7 +309,7 @@ function service(dir,store,vault,rpc,drivers,options={}) {
   let pet = {action:'idle',bubble:'',id:randomUUID()};
   function petFor(p) {
     // Motion is public, spoken text belongs to the originating partition.
-    if (!pet.partition || pet.partition===p) return pet;
+    if (!pet.partition || pet.partition===p || pet.workAnnouncement) return pet;
     const {id,partition,action}=pet;
     return {id,partition,action,bubble:''};
   }
@@ -275,6 +320,7 @@ function service(dir,store,vault,rpc,drivers,options={}) {
       memory:store.status(p),vaultCount,latest,
       settings:{activityLevel,autoMemory},
       petPrefs:{height:petHeight,muted},
+      chatModel,
       activity:act,
       liveContext:{
         available:liveCtx.available,
@@ -337,13 +383,13 @@ function service(dir,store,vault,rpc,drivers,options={}) {
       online = status.status==='fulfilled' || summary.status==='fulfilled';
       quota = summary.value ?? null;
       rpcActive = convs.status==='fulfilled' && Array.isArray(convs.value) &&
-        convs.value.some(c=>c?.state?.runState==='RUN_STATE_RUNNING');
+        convs.value.some(c=>!isInternalCid(c?.id) && c?.state?.runState==='RUN_STATE_RUNNING');
       last = Date.now();
       publish();
     })().finally(()=>{refreshing=null;});
     await refreshing;
   }
-  const core = {store,express,rpc,agyRoot};
+  const core = {store,express,rpc,agyRoot,getQuota:()=>quota,getChatModel:()=>chatModel};
   function runTool(name,args) {
     const result=invoke(core,name,args);
     if (['memory_append','memory_correct','agy_memory_sync'].includes(name)) publish();
@@ -378,6 +424,8 @@ function service(dir,store,vault,rpc,drivers,options={}) {
       case '/api/memory/backup': return store.backup();
       case '/api/persona/set': return store.setPersona(p,args.id,args.description);
       case '/api/chat': return soulChat(core,p,args.text,args.session);
+      case '/api/chat/history': return {items:store.chatHistory(p,args.limit===undefined?60:args.limit)};
+      case '/api/chat/clear': return store.clearChatHistory(p);
       case '/api/vault/list': return {items:vault.list(),state:vault.ledgerState()};
       case '/api/vault/swallow': {
         if (desktop && args.offer) {
@@ -425,6 +473,10 @@ function service(dir,store,vault,rpc,drivers,options={}) {
           if (typeof args.muted!=='boolean') throw new TypeError();
           if (muted!==args.muted) { muted=args.muted; dirty=true; }
         }
+        if (args.chatModel!==undefined) {
+          if (typeof args.chatModel!=='string' || !CHAT_MODELS.has(args.chatModel)) throw new TypeError();
+          if (chatModel!==args.chatModel) { chatModel=args.chatModel; dirty=true; }
+        }
         if (dirty) { savePrefs(); publish(); }
         return {activityLevel,autoMemory};
       }
@@ -465,8 +517,8 @@ function service(dir,store,vault,rpc,drivers,options={}) {
       default: throw new TypeError();
     }
   }
-  return {dispatch,express,clients,publish,live,events,refresh,tickActivity,
-    getSettings(){ return {activityLevel,autoMemory}; },
+  return {dispatch,express,clients,publish,live,events,refresh,tickActivity,isInternalCid,registerInternalCid,
+    getSettings(){ return {activityLevel,autoMemory,chatModel}; },
     watchDesktop(){ return watcher=new DesktopWatcher(vault.desktop,newFile); },
     async finish(){ await Promise.allSettled([...pendingWrites]); }};
 }
@@ -548,7 +600,7 @@ export async function mountNative(SidecarApp,dispatch,events,media) {
 export async function startSidecar({dir=dataDir(),port=0,desktop=path.join(os.homedir(),'Desktop'),
   native=!!process.env.ANTIGRAVITY_SIDECAR_WEB_PORT,watch=true,rpc=new AgyRPC(),
   loadSdk=()=>import('sidecar_sdk'),drivers,fixturesDir=process.env.NEKOGRAVITY_FIXTURES_DIR,
-  agyRoot,pollNative}={}) {
+  agyRoot,pollNative,longWorkMs,minWorkMs,announceCooldownMs,doneCooldownMs}={}) {
   dir = prepareDir(dir);
   const lock = path.join(dir,'writer.lock');
   checkChain(lock,true);
@@ -580,7 +632,8 @@ export async function startSidecar({dir=dataDir(),port=0,desktop=path.join(os.ho
     store = await openMemory(dir);
     const vault = new Vault(path.join(dir,'vault'),desktop);
     const shouldPollNative = pollNative !== undefined ? Boolean(pollNative) : (watch !== false || agyRoot !== undefined);
-    core = service(dir,store,vault,rpc,drivers,{agyRoot,pollNative:shouldPollNative});
+    core = service(dir,store,vault,rpc,drivers,{agyRoot,pollNative:shouldPollNative,
+      longWorkMs,minWorkMs,announceCooldownMs,doneCooldownMs});
     core.tickActivity();
     const tickets = prepareDir(path.join(dir,'tickets'));
     if (watch && fs.existsSync(desktop)) {
@@ -615,7 +668,7 @@ export async function startSidecar({dir=dataDir(),port=0,desktop=path.join(os.ho
     timer = setInterval(()=>{
       ticks++;
       core.tickActivity({probeNative:ticks%3===0});
-      if (drainTickets(tickets,store,{autoMemory:core.getSettings().autoMemory})) core.publish();
+      if (drainTickets(tickets,store,{autoMemory:core.getSettings().autoMemory,isInternalCid:core.isInternalCid})) core.publish();
       if (ticks===6 || ticks%300===0) silentSync();
       if (ticks%15===0) {
         for (const res of core.clients.keys()) res.write(': heartbeat\n\n');

@@ -42,12 +42,15 @@ function appTool(name,description,route,properties={},required=[]) {
 const appTools = [entry,
   appTool('app_status','查看星米和 AGY 的近况。','status'),
   appTool('app_chat','和星米聊聊。','chat',{text},['text']),
+  appTool('app_chat_history','查看当前分区的历史对话。','chat/history',{limit:{type:'integer',minimum:1,maximum:60}}),
+  appTool('app_chat_clear','清空当前分区的历史对话。','chat/clear'),
   appTool('app_interact','和星米互动。','pet/interact',{
     zone:choice('head','face','body'),pose:action,event:choice('pet','tap','poke','work_start','work_done'),
     wasSleeping:bool,wasAnnoyed:bool}),
   appTool('app_mode','切换星米出现的位置。','mode',{agyOverlay:bool,desktopPet:bool}),
   appTool('app_settings','调整陪伴偏好。','settings',{activityLevel:choice('quiet','balanced','lively'),
-    autoMemory:bool,petHeight:{type:'integer',minimum:200,maximum:520},muted:bool}),
+    autoMemory:bool,petHeight:{type:'integer',minimum:200,maximum:520},muted:bool,
+    chatModel:choice('flash_lite','flash')}),
   appTool('app_vault_list','看看背包里的文件。','vault/list'),
   appTool('app_vault_swallow','将文件副本放进背包。','vault/swallow',{
     files:{type:'array',items:file,minItems:1,maxItems:32},operation_id:id},['files']),

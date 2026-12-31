@@ -122,7 +122,7 @@ const frame=s=>'Content-Length: '+Buffer.byteLength(s)+'\r\n\r\n'+s;
 const value=msg=>JSON.parse(msg.result.content[0].text);
 
 const uri='ui://nekogravity/app.html', mimeType='text/html;profile=mcp-app';
-const appNames=['status','chat','interact','mode','settings','vault_list','vault_swallow','vault_spit',
+const appNames=['status','chat','chat_history','chat_clear','interact','mode','settings','vault_list','vault_swallow','vault_spit',
   'memory_search','memory_append','memory_correct','memory_backup','persona_set','get_clip','get_poster'].map(n=>'app_'+n);
 
 test('MCP both byte framings, initialized notification, model and app tools, strict validation and partition separation',async t=>{
@@ -143,7 +143,7 @@ test('MCP both byte framings, initialized notification, model and app tools, str
   assert.equal(messages[0].result.protocolVersion,'2024-11-05');
   const definitions=messages[1].result.tools;
   assert.deepEqual(messages[0].result.capabilities,{tools:{},resources:{}});
-  assert.equal(definitions.length,27);
+  assert.equal(definitions.length,29);
   assert.equal(modelTools.length,11);
   assert.deepEqual(definitions.filter(x=>modelTools.some(y=>y.name===x.name)),modelTools);
   const entry=definitions.find(x=>x.name==='open_xingmi');
@@ -299,7 +299,7 @@ test('app tools share the live writer for chat, settings, persona, notes, backup
   const upload={files:[{name:'roundtrip.bin',data:bytes.toString('base64')}],operation_id:'ingest-1'};
   const [open,chat,settings,persona,note,uploadResult,inventory,mode]=await run([
     ['open_xingmi',{partition:'work',view:'vault'}],['app_chat',{text:'你好'}],
-    ['app_settings',{activityLevel:'quiet',muted:true,petHeight:260,autoMemory:false}],
+    ['app_settings',{activityLevel:'quiet',muted:true,petHeight:260,autoMemory:false,chatModel:'flash'}],
     ['app_persona_set',{id:'matcha',description:'安静地陪着我。'}],
     ['app_memory_append',{text:'蓝莓'}],['app_vault_swallow',upload],['app_vault_list',{}],
     ['app_mode',{desktopPet:true}]]);
@@ -312,10 +312,11 @@ test('app tools share the live writer for chat, settings, persona, notes, backup
   assert.equal(inventory.items.length,1);
   const {id}=inventory.items[0];
   assert.equal(uploadResult.items[0].id,id);
-  const [correct,search,other,backup,spit,panel,status]=await run([
+  const [correct,search,other,backup,spit,panel,status,hist,cleared]=await run([
     ['app_memory_correct',{id:note.id,text:'草莓'}],['app_memory_search',{query:'草莓'}],
     ['app_memory_search',{partition:'work'}],['app_memory_backup',{}],
-    ['app_vault_spit',{id,operation_id:'restore-1'}],['app_mode',{desktopPet:false}],['app_status',{}]]);
+    ['app_vault_spit',{id,operation_id:'restore-1'}],['app_mode',{desktopPet:false}],['app_status',{}],
+    ['app_chat_history',{partition:'chat'}],['app_chat_clear',{partition:'chat'}]]);
   assert.equal(correct.supersedes_id,note.id);
   assert.equal(search.items[0].text,'草莓');
   assert.deepEqual(other.items,[]);
@@ -325,6 +326,9 @@ test('app tools share the live writer for chat, settings, persona, notes, backup
   assert.equal(panel.mode,'sidecar_panel');
   assert.equal(stops,1);
   assert.equal(status.vaultCount,0);
+  assert.equal(status.chatModel,'flash');
+  assert.deepEqual(hist.items,[]);
+  assert.equal(cleared.cleared,0);
   assert.equal(status.persona.description,'安静地陪着我。');
   assert.deepEqual(status.petPrefs,{height:260,muted:true});
   assert.equal(status.settings.autoMemory,false);

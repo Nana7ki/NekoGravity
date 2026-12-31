@@ -56,6 +56,8 @@ let timer, correctId = null, online = false, workActive, chipMode, tapSeq = 0;
 const tapSource = crypto.randomUUID();
 let liveContext = { available: false, active: false, currentTask: null, lastUser: '' };
 const logs = { chat: [], work: [] }, drafts = { chat: '', work: '' };
+const loadedHistory = { chat: false, work: false };
+let historySeq = 0;
 const native = !!window.sidecar?.fetch;
 
 function notice(text) {
@@ -83,6 +85,8 @@ function errorText(route, detail) {
   if (route.startsWith('memory/')) return '这条没记好，保留着原文再试一次吧。';
   if (route === 'settings') return '刚才的设置没存好，再试一次吧。';
   if (route === 'chat') return '刚才那句没传过来，再发一次好吗？';
+  if (route === 'chat/history') return '暂时没读到历史对话，稍后再看看吧。';
+  if (route === 'chat/clear') return '当前对话还没清空，再试一次吧。';
   return '刚刚断了一下，再试一次看看？';
 }
 async function api(route, data = {}) {
@@ -102,7 +106,7 @@ async function api(route, data = {}) {
   }
 }
 function mark(key, value) {
-  for (const b of all('[data-' + key + ']')) b.setAttribute('aria-pressed', String(b.dataset[key] === value));
+  for (const b of all('[data-' + key + ']')) b.setAttribute('aria-pressed', String(b.getAttribute('data-' + key) === value));
 }
 function say(text) {
   // A short complete clause reads better than cutting off a name mid-bubble.
@@ -359,7 +363,7 @@ function receivePet(pet, workEnded) {
   if (pet.id === lastPet || skipTap(pet, tapSource)) return;
   if (!actor) { pendingPet = { pet, workEnded }; return; }
   lastPet = pet.id;
-  const bubble = pet.partition === part ? pet.bubble : '';
+  const bubble = (pet.partition === part || pet.workAnnouncement) ? pet.bubble : '';
   const announcement = actor.isWorkAnnouncement(pet, workActive, workEnded);
   if (pet.action !== 'eating' && !(pet.action === 'spit_proud' && pet.eventId) &&
       (actor.userBusy || announcement || workActive && pet.action === 'idle')) {
@@ -401,6 +405,7 @@ async function appearance(state) {
 
   $('auto-memory').checked = state.settings?.autoMemory !== false;
   mark('activity', state.settings?.activityLevel || 'balanced');
+  mark('chat-model', state.chatModel || 'flash_lite');
   const memCount = state.memory?.count ?? 0;
   $('memory-summary').textContent = `这里有 ${memCount} 条记事。打开自动记事后，星米也会从 AGY 对话里记下你的偏好。`;
 
@@ -431,6 +436,17 @@ function renderLog() {
     log.append(node);
   }
   log.scrollTop = log.scrollHeight;
+}
+
+async function loadChatHistory(p = part, force = false) {
+  if (!force && loadedHistory[p]) return;
+  const seq = ++historySeq;
+  const res = await api('chat/history', { partition: p, limit: 60 });
+  if (seq !== historySeq) return;
+  const items = Array.isArray(res?.items) ? res.items : [];
+  loadedHistory[p] = true;
+  logs[p] = items.map(item => ({ text: item.text, mine: item.role === 'user' }));
+  if (p === part) renderLog();
 }
 
 async function refresh(full = true) {
@@ -565,7 +581,16 @@ for (const b of all('[data-part]')) bind(b, 'click', async () => {
   $('notes').replaceChildren();
   $('message').value = drafts[part];
   renderLog();
-  await Promise.all([refresh(), activeView === 'prefs' ? search() : Promise.resolve()]);
+  await Promise.all([refresh(), loadChatHistory(part), activeView === 'prefs' ? search() : Promise.resolve()]);
+});
+
+bind($('clear-chat'), 'click', async () => {
+  const p = part;
+  await api('chat/clear', { partition: p });
+  logs[p] = [];
+  loadedHistory[p] = true;
+  if (p === part) renderLog();
+  notice('已清空当前对话。');
 });
 
 bind($('ask'), 'submit', async () => {
@@ -616,9 +641,16 @@ for (const b of all('[data-activity]')) bind(b, 'click', async () => {
   const { activityLevel } = await api('settings', { activityLevel: b.dataset.activity });
   mark('activity', activityLevel || b.dataset.activity);
 });
+for (const b of all('[data-chat-model]')) bind(b, 'click', async () => {
+  const next = b.dataset.chatModel;
+  await api('settings', { chatModel: next });
+  mark('chat-model', next);
+  notice(next === 'flash' ? '已切到 Flash 细腻模式。' : '已切回 Flash Lite 轻快省额模式。');
+});
 
 mount().catch(() => { $('pose').textContent = '没能显示星米'; notice('星米的外观没加载好，检查一下皮肤文件吧。'); });
 refresh().catch(disconnected);
+loadChatHistory(part).catch(() => {});
 setInterval(() => refresh(false).catch(disconnected), 15000);
 
 let events, retry, subscription = 0;

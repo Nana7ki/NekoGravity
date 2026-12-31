@@ -63,6 +63,7 @@
             <button type="button" data-part="work" aria-pressed="false">工作</button>
           </div>
           <div id="quick-prompts" class="quick-prompts"></div>
+          <button type="button" id="clear-chat" class="chip clear-chat-btn" title="清空当前分区的对话记录">清空对话</button>
         </div>
         <div class="composer-row">
           <input id="message" autocomplete="off" placeholder="和星米说两句…" aria-label="聊天内容" required maxlength="4096">
@@ -107,6 +108,11 @@
         <button type="button" data-activity="quiet">安静</button>
         <button type="button" data-activity="balanced" aria-pressed="true">适中</button>
         <button type="button" data-activity="lively">元气</button>
+      </div>
+      <div class="card-title sub-title">星米对话档位</div>
+      <div id="chat-model-group" class="seg" role="group" aria-label="对话模型档位">
+        <button type="button" data-chat-model="flash_lite" aria-pressed="true">轻快省额 · Flash Lite</button>
+        <button type="button" data-chat-model="flash">细腻回复 · Flash</button>
       </div>
     </div>
 

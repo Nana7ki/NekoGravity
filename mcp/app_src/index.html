@@ -233,6 +233,7 @@ input[type=checkbox] { margin:0; width:16px; height:16px }
         <button type="button" id="prompt">聊聊今天</button>
         <button type="button" id="pet">摸摸头</button>
         <button type="button" id="remember">记一件事</button>
+        <button type="button" id="clear-chat" title="清空当前分区的对话记录">清空对话</button>
       </div>
       <div id="write">
         <input id="message" aria-label="聊天内容" placeholder="和星米说点什么…" autocomplete="off" maxlength="4096" required>
@@ -267,6 +268,11 @@ input[type=checkbox] { margin:0; width:16px; height:16px }
       <p class="hint">对话风格与称呼已自动连通你当前的 AGY，无需单独设定人设。</p>
       <div class="seg" role="group" aria-label="活跃度">
         <button data-level="quiet">安静</button><button data-level="balanced">适中</button><button data-level="lively">元气</button>
+      </div>
+      <h3>星米对话档位</h3>
+      <div class="seg" role="group" aria-label="对话模型档位">
+        <button data-chat-model="flash_lite" aria-pressed="true">轻快省额 · Flash Lite</button>
+        <button data-chat-model="flash">细腻回复 · Flash</button>
       </div>
     </div>
     <div class="group">

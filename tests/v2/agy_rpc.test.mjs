@@ -143,3 +143,44 @@ test('privacy before RPC, offline reason, scoped recall, quota, active persona a
   const demo=new AgyRPC({address:'',token:''});
   assert.ok((await demo.prompt('hi')).offline);
 });
+test('WP2: transcript extracts embedded JSON, internal CID hook fires, model tier & cached quota work, and multi-turn chat persists per partition',async t=>{
+  const dir=sandbox(t),file=transcriptPath(dir,'tol');
+  fs.mkdirSync(path.dirname(file),{recursive:true});
+  const writePlanner=content=>fs.writeFileSync(file,JSON.stringify({type:'PLANNER_RESPONSE',content})+'\n');
+  writePlanner('好的呀！{"reply_text":"我记住啦 {开心}","action":"happy"} 嗯嗯');
+  assert.deepEqual(readTranscript(dir,'tol'),{reply_text:'我记住啦 {开心}',action:'happy'});
+  writePlanner('给你回复：\n```json\n{"reply_text":"代码块里也能解析","action":"petting"}\n```');
+  assert.deepEqual(readTranscript(dir,'tol'),{reply_text:'代码块里也能解析',action:'petting'});
+
+  const s=await fixture(t);
+  const seenCids=[];
+  s.rpc.onInternalCid(cid=>seenCids.push(cid));
+  const store=await openMemory(sandbox(t));
+  t.after(()=>store.close());
+  const cachedQuota={groups:[{displayName:'Cached',buckets:[{displayName:'5h',remainingFraction:.91}]}]};
+  const ctx={store,rpc:s.rpc,express:()=>{},getQuota:()=>cachedQuota,getChatModel:()=>'flash'};
+
+  s.reply={reply_text:'我记得你刚点了拿铁！',action:'happy'};
+  await soulChat(ctx,'chat','我刚点了一杯冰拿铁');
+  assert.equal(seenCids.length,1);
+  assert.equal(s.calls.filter(c=>c.name==='RetrieveUserQuotaSummary').length,0);
+  const firstCreate=s.calls.find(c=>c.name==='CreateConversation');
+  assert.equal(firstCreate.body.model,'flash');
+  assert.match(firstCreate.body.prompt[0].text,/0\.91/);
+  assert.equal(store.chatHistory('chat').length,2);
+  assert.equal(store.chatHistory('work').length,0);
+
+  s.reply={reply_text:'冰拿铁配甜点很棒呀',action:'happy'};
+  await soulChat(ctx,'chat','那再来点什么好呢');
+  const secondCreate=s.calls.filter(c=>c.name==='CreateConversation')[1];
+  const secondPayload=JSON.parse(secondCreate.body.prompt[0].text.split('\n').pop());
+  assert.equal(secondPayload.chat_history.length,2);
+  assert.equal(secondPayload.chat_history[0].text,'我刚点了一杯冰拿铁');
+  assert.equal(secondPayload.chat_history[1].text,'我记得你刚点了拿铁！');
+
+  // Work partition never sees chat partition history
+  await soulChat(ctx,'work','开始干活');
+  const workCreate=s.calls.filter(c=>c.name==='CreateConversation')[2];
+  const workPayload=JSON.parse(workCreate.body.prompt[0].text.split('\n').pop());
+  assert.equal(workPayload.chat_history,undefined);
+});
