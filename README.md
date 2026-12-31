@@ -10,9 +10,9 @@
   模型对话 100% 复用本机 AGY 会话服务与订阅 · 零外部 API Key · 核心插件零外部 npm 运行时依赖
 </p>
 <p align="center">
-  <img alt="v2.0.0" src="https://img.shields.io/badge/v2.0.0-58499e">
+  <img alt="v2.0.1" src="https://img.shields.io/badge/v2.0.1-58499e">
   <img alt="Antigravity Plugin" src="https://img.shields.io/badge/Antigravity-Plugin-4263a8">
-  <img alt="Node.js 22+ / 26（安装需 26+）" src="https://img.shields.io/badge/Node.js%2022%2B%20%2F%2026-%E5%AE%89%E8%A3%85%E9%9C%80%2026%2B-287858">
+  <img alt="Node.js 22.16+ (推荐 24 LTS)" src="https://img.shields.io/badge/Node.js-22.16%2B%20(%E6%8E%A8%E8%8D%90%2024%20LTS)-287858">
   <a href="NOTICE.md"><img alt="MIT Code / CC BY-NC-SA 4.0 Art" src="https://img.shields.io/badge/MIT%20Code-CC%20BY--NC--SA%204.0%20Art-884a79"></a>
   <a href="https://www.bilibili.com/video/BV1pu26zHEJm"><img alt="Bilibili 演示视频" src="https://img.shields.io/badge/Bilibili-%E6%BC%94%E7%A4%BA%E8%A7%86%E9%A2%91-fb7299"></a>
 </p>
@@ -28,9 +28,9 @@
 
 ## 三步安装
 
-准备好 Google Antigravity 和 **Node.js 26 或更高版本**。在终端运行 `node -v` 检查版本。若显示 22–25，请先升级，安装器会检查主版本号。
+准备好 Google Antigravity 和 **Node.js 22.16 或更高版本（推荐 Node.js 24 LTS）**。在终端运行 `node -v` 检查版本；安装器会核对版本号及内置 `node:sqlite` 可用性。
 
-1. **下载并完整解压。** 在本仓库的 Releases 中选择 `NekoGravity-2.0.0-agy-plugin.zip`，进入含 `install.mjs` 的目录，保留旁边的 `nekogravity/` 文件夹。
+1. **下载并完整解压。** 在本仓库的 [Releases](../../releases/latest) 中选择 `NekoGravity-2.0.1-agy-plugin.zip`，进入含 `install.mjs` 的目录，保留旁边的 `nekogravity/` 文件夹。
 2. **安装插件。** Windows 双击 `安装NekoGravity插件.cmd`，或在任意平台运行 `node install.mjs install`。从源码仓安装则在仓库根目录运行 `node tools/install_plugin.mjs install`。安装器不修改 AGY 的 `config.json`。
 3. **打开星米。** 在 Antigravity 的 **Plugins** 中启用 **NekoGravity · 星米**，打开「星米」侧边栏。试试摸摸头，或在 AGY 对话里说「帮我打开星米侧边栏」。
 
@@ -105,17 +105,17 @@ flowchart TD
 
 ## 常见问题
 
-**没有星米入口怎么办？** 确认安装时使用 Node.js 26+，在解压目录运行 `node install.mjs status` 检查 `installed` 和 `matches`。再到 Plugins 确认已启用。也可在支持 MCP App 的 AGY 中通过 `open_xingmi` 打开。
+**没有星米入口怎么办？** 确认安装时使用 Node.js 22.16+（推荐 Node.js 24 LTS），在解压目录运行 `node install.mjs status` 检查 `installed` 和 `matches`。再到 Plugins 确认已启用。也可在支持 MCP App 的 AGY 中通过 `open_xingmi` 打开。
 
 **能摸头却不能聊天？** 摸头、记事和背包可以在本地工作。模型对话需要 AGY 已登录、对话服务可用且有可用额度，无需填写其他 API Key。
 
-**为什么星米没有坐上窗口？** 先确认已切到「全桌面悬浮」。窗口上沿探测依赖 Windows 和可用的 `node:ffi`，最小化、隐藏或被遮挡的窗口可能没有足够的落脚空间。
+**为什么星米没有坐上窗口？** 先确认已切到「全桌面悬浮」。Windows 上支持优先通过 `node:ffi`（Node 26+）或内置 Win32 探针（Node 22.16+/24 LTS）探测可见窗口上沿；最小化、隐藏或被遮挡的窗口可能没有足够的落脚空间。
 
 **一次能放多少文件？** 原生侧栏每批最多 32 个、合计 16 MiB，MCP App 每批最多 32 个、合计 8 MiB。背包是共享的，切换工作与陪伴分区不会切换背包。
 
 ## 开发与验证
 
-在源码仓根目录使用 Node.js 26+ 和 Python 3.12 运行下列命令。Python 用于仓库测试和发布工具，安装插件无需 Python。
+在源码仓根目录使用 Node.js 22.16+（推荐 24 LTS / 26）和 Python 3.12 运行下列命令。Python 用于仓库测试和发布工具，安装插件无需 Python。
 
 ```sh
 node --test tests/v2/*.test.mjs
@@ -123,7 +123,7 @@ python -B -X utf8 tools/audit_public.py
 python -B -X utf8 tools/release.py --runtime
 ```
 
-封包脚本在隔离目录验证安装、卸载、回滚、MCP 握手与离线 Sidecar，再将插件包、源码包、`SHA256SUMS.txt` 和 `release-checksums.json` 写入 `out/dist/v2.0.0/`。这条命令不会上传发布物。
+封包脚本在隔离目录验证安装、卸载、回滚、MCP 握手与离线 Sidecar，再将插件包、源码包、`SHA256SUMS.txt` 和 `release-checksums.json` 写入 `out/dist/v2.0.1/`。这条命令不会上传发布物。
 
 ## 开源许可与画师署名
 
@@ -139,7 +139,7 @@ python -B -X utf8 tools/release.py --runtime
 
 **NekoGravity** brings Xingmi to Google Antigravity as a native sidebar companion and an optional floating desktop pet ([Demo video on Bilibili](https://www.bilibili.com/video/BV1pu26zHEJm)). She reacts to task activity, keeps work and companion notes in separate tables, and stores file copies locally. Model replies use your existing AGY session service and subscription. No separate API key is needed.
 
-1. Install **Node.js 26+** and extract `NekoGravity-2.0.0-agy-plugin.zip`.
+1. Install **Node.js 22.16+** (Node.js 24 LTS recommended) and extract `NekoGravity-2.0.1-agy-plugin.zip`.
 2. Run `node install.mjs install` in the extracted folder.
 3. Enable **NekoGravity · 星米** in Antigravity’s **Plugins** and open the sidebar. For desktop mode, run `node nekogravity/tools/ensure_desktop_runtime.mjs` once, then use the top bar button. Window ledges are supported on Windows. Desktop drops copy by default. Shift-drop or Move mode can remove the original after verification.
 

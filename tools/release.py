@@ -31,7 +31,7 @@ setlocal DisableDelayedExpansion
 chcp 65001 >nul
 where.exe node >nul 2>nul
 if errorlevel 1 goto need_node
-node -e "process.exit(Number(process.versions.node.split('.')[0])>=26?0:1)"
+node -e "const [a,b]=process.versions.node.split('.').map(Number);const s=process.getBuiltinModule?.('node:sqlite');process.exit((a>22||(a===22&&b>=16))&&typeof s?.DatabaseSync==='function'&&typeof s?.backup==='function'?0:1)"
 if errorlevel 1 goto need_node
 node "%~dp0install.mjs" install
 if errorlevel 1 goto failed
@@ -45,7 +45,7 @@ if errorlevel 1 goto optional_failed
 pause
 exit /b 0
 :need_node
-echo 请先安装 Node.js 26 或更高版本，再重新运行此文件。
+echo 请先安装 Node.js 22.16 或更高版本（推荐 Node.js 24 LTS），再重新运行此文件。
 pause
 exit /b 1
 :failed
@@ -233,7 +233,7 @@ def isolated_env(scratch):
 
 def node(cwd, env, *args, stdin=""):
     exe = shutil.which("node")
-    require(exe, "Node.js 26 required")
+    require(exe, "Node.js 22.16+ required")
     proc = subprocess.run([exe, *args], cwd=cwd, env=env, input=stdin, capture_output=True,
                           timeout=45, encoding="utf-8", errors="replace")
     if proc.returncode:

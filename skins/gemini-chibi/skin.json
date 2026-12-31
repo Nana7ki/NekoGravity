@@ -2,7 +2,7 @@
   "id": "gemini-chibi",
   "name": "Gemini Chibi",
   "displayName": "双子星喵",
-  "version": "2.0.0-stage.1",
+  "version": "2.0.1-stage.1",
   "schemaVersion": 2,
   "renderer": "webgl2",
   "fallback": "canvas2d",

@@ -116,7 +116,7 @@ flowchart LR
 2. **双视频切换。** [VideoRig](../sidecars/nekogravity/renderer/video_rig.js) 使用两个静音 `<video>` 槽，当前槽继续显示，待播槽完成播放启动、尺寸和 Alpha 检查后才接替。请求序号阻止过期回调覆盖新动作。优先用视频帧回调，缺失时用动画帧按时间采样。循环回跳可用缓存首帧填补空隙，单次动作保留尾帧。解码失败、超时或透明度异常时回退到静态立绘。
 3. **合成。** `RigidSurface` 优先使用 WebGL2，无法取得上下文时使用 Canvas2D。普通切换默认交叉淡化 180 ms，工作和坐姿进出片段用 60 ms，涉及睡眠时至少 360 ms。镜像翻转时跳过混合。锚点和画布规格见 [SKIN_SPEC.md](SKIN_SPEC.md)。
 4. **命中。** `alphaMap` 缓存原分辨率 Alpha 和 8×8 像素块占用表。`opaqueAt` 反算平移、镜像及横纵缩放，先排除空块，再检查当前帧对应像素是否满足 `Alpha > 20`。桌宠同时考虑菜单、输入框和拖拽捕获，主进程用 `setIgnoreMouseEvents` 让其余区域穿透。
-5. **落脚。** Windows 上的 [win32_ledges.mjs](../sidecars/nekogravity/lib/win32_ledges.mjs) 通过 `node:ffi` 枚举窗口并读取 DWM 边界，排除自身、最小化、隐藏及工具窗口，再扣除被前景窗口遮挡的区段。其他平台或 FFI 不可用时不提供原生窗沿。桌宠可用 `Ctrl+Alt+N` 显隐，返回侧栏时撤销桌宠权限并停止进程。
+5. **落脚。** Windows 上的 [win32_ledges.mjs](../sidecars/nekogravity/lib/win32_ledges.mjs) 在 Node 26+ 下优先通过 `node:ffi` 枚举窗口并读取 DWM 边界；在无 `node:ffi` 的 Node 22.16+ / 24 LTS 下自动回退至常驻隐藏 Win32 探针，同样排除自身、最小化、隐藏及工具窗口，再扣除被前景窗口遮挡的区段。其他平台不提供原生窗沿。桌宠可用 `Ctrl+Alt+N` 显隐，返回侧栏时撤销桌宠权限并停止进程。
 
 ## 验证入口
 

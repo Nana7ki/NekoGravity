@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import path from 'node:path';
 
 // EnumWindows returns front to back. Clip each top against windows above it.
@@ -29,24 +29,172 @@ export function parseLedges(input, ownPids=[]) {
 
 const sig=(...args)=>({arguments:args,return:'int32'});
 const ptr='pointer';
-export function primaryScale() {
-  if (process.platform!=='win32') return 1;
-  const ffi=process.getBuiltinModule?.('node:ffi');
-  if (!ffi?.dlopen) return 1;
-  const user=ffi.dlopen('user32.dll',{MonitorFromPoint:{arguments:['int64','uint32'],return:ptr}});
-  const shell=ffi.dlopen('shcore.dll',{GetScaleFactorForMonitor:sig(ptr,ptr)});
-  try {
-    const value=Buffer.alloc(4);
-    const monitor=user.functions.MonitorFromPoint(0n,1);
-    if (!shell.functions.GetScaleFactorForMonitor(monitor,value)) return value.readInt32LE()/100 || 1;
-    return 1;
-  } finally { user.lib.close(); shell.lib.close(); }
+
+function psEnv() {
+  const {SystemRoot,TEMP,TMP}=process.env;
+  return {SystemRoot,TEMP,TMP};
+}
+function psExe() {
+  return path.join(process.env.SystemRoot||'C:\\Windows','System32/WindowsPowerShell/v1.0/powershell.exe');
 }
 
-export function createLedgeProbe(ownPids) {
+const scalePs=String.raw`
+$ErrorActionPreference='Stop'
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class NekoScale {
+  [StructLayout(LayoutKind.Sequential)] public struct PT { public int x, y; }
+  [DllImport("user32.dll")] public static extern IntPtr MonitorFromPoint(PT pt, uint flags);
+  [DllImport("shcore.dll")] public static extern int GetScaleFactorForMonitor(IntPtr mon, out int scale);
+  public static int Read() {
+    var m = MonitorFromPoint(new PT(), 1);
+    int s;
+    return GetScaleFactorForMonitor(m, out s) == 0 && s > 0 ? s : 100;
+  }
+}
+"@
+[Console]::WriteLine([NekoScale]::Read())
+`;
+
+const ledgePs=String.raw`
+$ErrorActionPreference='Stop'
+Add-Type -TypeDefinition @"
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class NekoLedges {
+  private delegate bool EnumProc(IntPtr hwnd, IntPtr lParam);
+  [StructLayout(LayoutKind.Sequential)] private struct RECT { public int left, top, right, bottom; }
+  [DllImport("user32.dll")] private static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+  [DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc proc, IntPtr lParam);
+  [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
+  [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hwnd);
+  [DllImport("user32.dll")] private static extern int GetWindowLongW(IntPtr hwnd, int idx);
+  [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+  [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr hwnd, uint attr, out uint val, uint size);
+  [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr hwnd, uint attr, out RECT val, uint size);
+  public static void Init() {
+    try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch {}
+  }
+  public static string Poll() {
+    var sb = new StringBuilder(2048);
+    sb.Append('[');
+    bool first = true;
+    int count = 0;
+    EnumWindows((hwnd, lp) => {
+      if (count >= 512) return false;
+      if (!IsWindowVisible(hwnd) || IsIconic(hwnd) || ((GetWindowLongW(hwnd, -20) & 0x80) != 0)) return true;
+      uint pid;
+      if (GetWindowThreadProcessId(hwnd, out pid) == 0 || pid == 0) return true;
+      uint cloaked = 0;
+      if (DwmGetWindowAttribute(hwnd, 14, out cloaked, 4) == 0 && cloaked != 0) return true;
+      RECT r;
+      if (DwmGetWindowAttribute(hwnd, 9, out r, 16) != 0) return true;
+      if (!first) sb.Append(',');
+      first = false;
+      count++;
+      sb.Append("{\"visible\":true,\"pid\":").Append(pid)
+        .Append(",\"id\":\"").Append(hwnd.ToInt64())
+        .Append("\",\"left\":").Append(r.left)
+        .Append(",\"top\":").Append(r.top)
+        .Append(",\"right\":").Append(r.right)
+        .Append(",\"bottom\":").Append(r.bottom).Append('}');
+      return true;
+    }, IntPtr.Zero);
+    sb.Append(']');
+    return sb.ToString();
+  }
+}
+"@
+[NekoLedges]::Init()
+while ($true) {
+  $cmd = [Console]::ReadLine()
+  if ($null -eq $cmd -or $cmd -eq 'quit') { break }
+  if ($cmd -eq 'poll') {
+    [Console]::WriteLine([NekoLedges]::Poll())
+    [Console]::Out.Flush()
+  }
+}
+`;
+
+let cachedFallbackScale;
+export function primaryScale({forceFallback=false}={}) {
+  if (process.platform!=='win32') return 1;
+  const ffi=forceFallback ? null : process.getBuiltinModule?.('node:ffi');
+  if (ffi?.dlopen) {
+    const user=ffi.dlopen('user32.dll',{MonitorFromPoint:{arguments:['int64','uint32'],return:ptr}});
+    const shell=ffi.dlopen('shcore.dll',{GetScaleFactorForMonitor:sig(ptr,ptr)});
+    try {
+      const value=Buffer.alloc(4);
+      const monitor=user.functions.MonitorFromPoint(0n,1);
+      if (!shell.functions.GetScaleFactorForMonitor(monitor,value)) return value.readInt32LE()/100 || 1;
+      return 1;
+    } finally { user.lib.close(); shell.lib.close(); }
+  }
+  if (cachedFallbackScale!=null) return cachedFallbackScale;
+  try {
+    const r=spawnSync(psExe(),['-NoProfile','-NonInteractive','-WindowStyle','Hidden','-Command',scalePs],
+      {windowsHide:true,env:psEnv(),encoding:'utf8',timeout:3000});
+    const pct=Number.parseInt((r.stdout||'').trim(),10);
+    cachedFallbackScale=(Number.isFinite(pct) && pct>=50 && pct<=500) ? pct/100 : 1;
+  } catch { cachedFallbackScale=1; }
+  return cachedFallbackScale;
+}
+
+function createPsLedgeProbe(ownPids) {
+  let latest=[], closed=false, inFlight=false, lastDone=0, buf='', killTimer;
+  const proc=spawn(psExe(),['-NoProfile','-NonInteractive','-WindowStyle','Hidden','-Command',ledgePs],
+    {windowsHide:true,env:psEnv(),stdio:['pipe','pipe','ignore']});
+  const trigger=()=>{
+    if (closed || inFlight || proc.exitCode!==null || !proc.stdin.writable) return;
+    inFlight=true;
+    try { proc.stdin.write('poll\n'); } catch { inFlight=false; }
+  };
+  proc.stdin.on('error',()=>{ inFlight=false; });
+  proc.on('error',()=>{ closed=true; inFlight=false; });
+  proc.on('close',()=>{
+    closed=true; inFlight=false;
+    if (killTimer) { clearTimeout(killTimer); killTimer=null; }
+  });
+  proc.stdout.setEncoding('utf8');
+  proc.stdout.on('data',chunk=>{
+    buf+=chunk;
+    let idx;
+    while ((idx=buf.indexOf('\n'))!==-1) {
+      const line=buf.slice(0,idx).trim();
+      buf=buf.slice(idx+1);
+      inFlight=false;
+      lastDone=Date.now();
+      if (line.startsWith('[')) latest=parseLedges(line,ownPids);
+    }
+  });
+  trigger();
+  return {
+    read() {
+      if (!closed && !inFlight && Date.now()-lastDone>=400) trigger();
+      return latest;
+    },
+    close() {
+      if (closed) return;
+      closed=true;
+      try { proc.stdin.end('quit\n'); } catch {}
+      if (proc.exitCode===null) {
+        killTimer=setTimeout(()=>{
+          killTimer=null;
+          try { if (proc.exitCode===null) proc.kill(); } catch {}
+        },500);
+        killTimer.unref?.();
+      }
+    }
+  };
+}
+
+export function createLedgeProbe(ownPids,{forceFallback=false}={}) {
   if (process.platform!=='win32') return {read:()=>[],close(){}};
-  const ffi=process.getBuiltinModule?.('node:ffi');
-  if (!ffi?.dlopen) return {read:()=>[],close(){}};
+  const ffi=forceFallback ? null : process.getBuiltinModule?.('node:ffi');
+  if (!ffi?.dlopen) return createPsLedgeProbe(ownPids);
   const word=process.arch==='ia32'?'int32':'int64';
   const user=ffi.dlopen('user32.dll',{
     EnumWindows:sig(ptr,word), IsWindowVisible:sig(ptr), IsIconic:sig(ptr),

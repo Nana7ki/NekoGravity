@@ -124,6 +124,11 @@ test('Win32 filters invalid, hidden, tool, own and occluded edges; native probe 
     assert.ok(primaryScale()>0);
     for(let i=0;i<2;i++)assert.ok(Array.isArray(probe.read()));
   } finally {probe.close();}
+  const fallback=createLedgeProbe([process.pid],{forceFallback:true});
+  try {
+    assert.ok(primaryScale({forceFallback:true})>0);
+    assert.ok(Array.isArray(fallback.read()));
+  } finally {fallback.close();}
 });
 test('mixed DPI work areas, ledge landing, support loss, walking to a new file and mirrored docking',()=>{
   const frame=geometry([{id:1,workArea:{x:0,y:0,width:1600,height:900}},

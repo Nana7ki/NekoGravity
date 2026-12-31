@@ -1,5 +1,15 @@
 # 更新日志
 
+## v2.0.1
+
+降低安装环境门槛，让 Node.js 22.16+ / 24 LTS 用户开箱即用全套功能（含 Windows 窗沿坐姿），并优化仓库首屏演示。
+
+| 模块 | v2.0.1 的变化 |
+| --- | --- |
+| 运行时与安装门槛 | 将安装器与 Windows 一键安装脚本的最低要求从 Node.js 26+ 放宽至 **Node.js 22.16+（推荐 Node.js 24 LTS）**，并改为版本 + 内置 `node:sqlite`（`DatabaseSync` / `backup`）能力双校验。 |
+| Windows 窗口上沿探测 | `sidecars/nekogravity/lib/win32_ledges.mjs` 在 Node 26+ 下继续优先使用原生 `node:ffi`；在无 `node:ffi` 的 Node 22.16+ / 24 LTS 下自动回退至常驻隐藏 Win32 探针（同步读取主屏 DPI 缩放与 DWM 窗口边界，排除自身与遮挡窗口），同样支持星米全桌面悬浮坐窗沿。 |
+| 仓库首屏与导流 | README 首屏新增星米动态动作预览（待机、摸头、开心）与侧边栏双图展示，并补充 B 站实机演示直达入口。 |
+
 ## v2.0.0
 
 NekoGravity 重构为 Google Antigravity（AGY）原生插件。核心服务、Hooks、MCP 和安装器使用纯 Node.js，桌面悬浮按需启用。

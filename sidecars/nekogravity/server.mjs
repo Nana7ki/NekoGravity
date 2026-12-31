@@ -363,7 +363,7 @@ function service(dir,store,vault,rpc,drivers,options={}) {
       case '/api/desktop/health': return {ok:true};
       case '/api/status':
         await refresh();
-        return {version:'2.0.0',heartbeat:Date.now(),...snapshot(p),
+        return {version:'2.0.1',heartbeat:Date.now(),...snapshot(p),
           personas:store.personas(p),persona:store.persona(p),ledger:vault.ledgerState()};
       case '/api/quota': await refresh(); return {online,quota};
       case '/api/pet/state': return snapshot(p);

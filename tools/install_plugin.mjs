@@ -309,8 +309,16 @@ function replace(history,target,before,src,after,action) {
   }
 }
 
+function checkNodeRuntime() {
+  const [major = 0, minor = 0] = process.versions.node.split('.').map(Number);
+  const okVersion = major > 22 || (major === 22 && minor >= 16);
+  const sqlite = process.getBuiltinModule?.('node:sqlite');
+  check(okVersion && typeof sqlite?.DatabaseSync === 'function' && typeof sqlite?.backup === 'function',
+    'Node.js 22.16+ with built-in node:sqlite required');
+}
+
 function main() {
-  check(Number(process.versions.node.split('.')[0]) >= 26, 'Node.js 26 required');
+  checkNodeRuntime();
   const {values,positionals} = parseArgs({allowPositionals:true,options:{
     'dry-run':{type:'boolean',default:false},'target-dir':{type:'string'},snapshot:{type:'string'}
   }});

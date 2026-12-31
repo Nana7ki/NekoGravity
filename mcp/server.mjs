@@ -223,7 +223,7 @@ async function dispatch(req) {
   switch (req.method) {
     case 'initialize': return {result:{
       protocolVersion:versions.includes(p.protocolVersion)?p.protocolVersion:versions.at(-1),
-      capabilities:{tools:{},resources:{}},serverInfo:{name:'nekogravity',version:'2.0.0'}
+      capabilities:{tools:{},resources:{}},serverInfo:{name:'nekogravity',version:'2.0.1'}
     }};
     case 'ping': return {result:{}};
     case 'resources/list': return {result:{resources:[{...resource,name:'星米伙伴',
