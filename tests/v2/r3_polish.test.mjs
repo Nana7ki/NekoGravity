@@ -10,7 +10,7 @@ import { sandbox, child, root } from './helpers.mjs';
 import { Behavior } from '../../sidecars/nekogravity/renderer/behavior.js';
 import { RigidSurface } from '../../sidecars/nekogravity/renderer/rig.js';
 import { Patrol, ACTIVITY_PROFILES, geometry } from '../../sidecars/nekogravity/desktop/patrol.js';
-import { startSidecar } from '../../sidecars/nekogravity/server.mjs';
+import { startSidecar, drainTickets } from '../../sidecars/nekogravity/server.mjs';
 import { openMemory } from '../../lib/memory_db.mjs';
 import { extractFacts, consolidateTicket } from '../../lib/consolidator.mjs';
 
@@ -543,4 +543,44 @@ test('desktop setup installs into user data even when the checkout already runs,
   run();
   assert.equal(fs.readFileSync(path.join(runtime,dist,exe),'utf8'),'local binary');
   assert.ok(!fs.existsSync(path.join(source,'sidecars/nekogravity/desktop/node_modules')));
+});
+
+test('WP3.1 & WP3.3: stop redacts lastUserInput, drainTickets quarantines bad/stale tickets (cap 20), and extractFacts filters question/error noise',async t=>{
+  const dir=sandbox(t);
+  const store=await openMemory(dir);
+  t.after(()=>store.close());
+
+  // Stop hook pre-redacts sensitive values before writing ticket to disk
+  await child(['hooks/stop.mjs'],dir,JSON.stringify({
+    hookEventName:'Stop',conversationId:'cid-redact',
+    lastUserInput:'请记住：以后默认用 pnpm，token=hidden_val'
+  }));
+  const ticketsDir=path.join(dir,'tickets');
+  const [ticketName]=fs.readdirSync(ticketsDir);
+  const diskTicket=fs.readFileSync(path.join(ticketsDir,ticketName),'utf8');
+  assert.doesNotMatch(diskTicket,/hidden_val/);
+  assert.match(diskTicket,/\[REDACTED\]/);
+
+  // Create 25 malformed/stale tickets plus 1 valid ticket; quarantine must cap at 20 and never starve valid tickets
+  for (let i=0;i<25;i++) {
+    const id=crypto.randomUUID()+'.json';
+    const content=i%2===0 ? '{broken json' : JSON.stringify({cid:'old-'+i,time:Date.now()-10*24*3600*1000});
+    fs.writeFileSync(path.join(ticketsDir,id),content);
+  }
+  const changed=drainTickets(ticketsDir,store,{autoMemory:true});
+  assert.equal(changed,true);
+  assert.equal(fs.readdirSync(ticketsDir).filter(n=>n.endsWith('.json')).length,0);
+  const qFiles=fs.readdirSync(path.join(ticketsDir,'quarantine')).filter(n=>n.endsWith('.json'));
+  assert.equal(qFiles.length,20);
+
+  // Consolidator denoising filters questions and temporary error/command messages while preserving real preferences
+  const denoised=extractFacts([
+    {role:'user',text:'这个项目端口是多少？'},
+    {role:'user',text:'为什么这个项目用 pnpm 报错了？'},
+    {role:'user',text:'TypeError: Cannot read properties of undefined at server.mjs:12:3'},
+    {role:'user',text:'git status 查看一下这个项目仓库路径'},
+    {role:'user',text:'npm ERR! ENOENT 端口占用排查一下'},
+    {role:'user',text:'这个项目决定用 TypeScript 和 Vite，以后默认用 pnpm。'},
+  ],10);
+  assert.deepEqual(denoised,['这个项目决定用 TypeScript 和 Vite，以后默认用 pnpm']);
 });

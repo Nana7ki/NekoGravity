@@ -326,8 +326,14 @@ function entry(label,detail,action,fn) {
   return row;
 }
 async function listFiles() {
-  const {items}=await api('vault_list');
+  const {items,stats}=await api('vault_list');
   badge(items.length);
+  if (stats && $('vaultUsage')) {
+    const fmt=b=>b>=1024*1024?(b/(1024*1024)).toFixed(2)+' MB':Math.max(0,Math.ceil((b||0)/1024))+' KB';
+    const ret=stats.returnedCount>0?`（含 ${stats.returnedCount} 个已取回缓存 ${fmt(stats.returnedBytes)}）`:'';
+    $('vaultUsage').textContent='背包空间：'+fmt(stats.totalBytes)+ret;
+    $('vaultPurge').hidden=!(stats.returnedCount>0);
+  }
   $('items').replaceChildren(...items.map(file=>entry(file.name,Math.ceil(file.size/1024)+' KiB',
     file.pending?'继续放回':'放回桌面',async()=>{
       const restored=await api('vault_spit',{id:file.id,operation_id:file.pending||crypto.randomUUID()});
@@ -337,6 +343,11 @@ async function listFiles() {
     })));
   if (!items.length) $('items').textContent='背包还空着，拖个文件给星米吧。';
 }
+bind($('vaultPurge'),'click',async()=>{
+  const res=await api('vault_purge',{maxAgeMs:0});
+  notice(res.purged>0?`已清理 ${res.purged} 个缓存副本。`:'暂无可清理的缓存。');
+  await listFiles();
+});
 function fileData(file) {
   return new Promise((resolve,reject)=>{
     const reader=new FileReader();
@@ -401,13 +412,37 @@ async function search() {
   const seq=++searchSeq,p=part;
   const {items}=await api('memory_search',{query:$('query').value});
   if (seq!==searchSeq || p!==part) return;
-  $('notes').replaceChildren(...items.map(note=>entry(note.text,new Date(note.created_at).toLocaleString('zh-CN'),'更正',()=>{
-    correction=note.id;
-    $('note').value=note.text;
-    $('cancel').hidden=false;
-    $('save').textContent='保存更正';
-    $('note').focus();
-  })));
+  $('notes').replaceChildren(...items.map(note=>{
+    const row=element('div',null,'entry');
+    const info=element('div',(note.pinned?'[置顶] ':'')+note.text);
+    info.append(element('small',new Date(note.created_at).toLocaleString('zh-CN')));
+    const ops=element('div',null,'row');
+    const mk=(label,fn)=>{
+      const b=element('button',label);
+      bind(b,'click',async()=>{ b.disabled=true; try { await fn(); } finally { b.disabled=false; } });
+      return b;
+    };
+    ops.append(
+      mk(note.pinned?'取消置顶':'置顶',async()=>{
+        await api('memory_pin',{id:note.id,pinned:!note.pinned});
+        await search();
+      }),
+      mk('更正',()=>{
+        correction=note.id;
+        $('note').value=note.text;
+        $('cancel').hidden=false;
+        $('save').textContent='保存更正';
+        $('note').focus();
+      }),
+      mk('删除',async()=>{
+        await api('memory_delete',{id:note.id});
+        if (correction===note.id) resetEdit();
+        await Promise.all([search(),refresh()]);
+      })
+    );
+    row.append(info,ops);
+    return row;
+  }));
   if (!items.length) $('notes').textContent=$('query').value?'没找到相关的记事。':'这里还没有记事。';
 }
 bind($('search'),'submit',search);

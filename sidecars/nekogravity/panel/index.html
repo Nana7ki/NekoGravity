@@ -82,6 +82,10 @@
     <button type="button" id="choose" class="dropzone" data-icon="bag">选文件放进背包，也可以拖给星米</button>
     <input id="files" type="file" multiple hidden>
     <p class="hint">从这里放进背包的是副本。取回时优先放回原目录，找不到原目录就放到桌面，重名时会自动改名。</p>
+    <div class="vault-bar">
+      <span id="vault-usage" class="hint">背包空间：0 KB</span>
+      <button type="button" id="vault-purge" class="ghost-btn" hidden>清理已取回缓存</button>
+    </div>
     <div id="items" class="list"></div>
   </section>
 
@@ -114,6 +118,11 @@
         <button type="button" data-chat-model="flash_lite" aria-pressed="true">轻快省额 · Flash Lite</button>
         <button type="button" data-chat-model="flash">细腻回复 · Flash</button>
       </div>
+      <div class="row pref-line">
+        <span class="hint">桌宠体型：<strong id="pet-height-val">320 px</strong></span>
+        <label class="toggle"><input id="mute-bubbles" type="checkbox"> 静音气泡</label>
+      </div>
+      <input id="pet-height" class="pref-range" type="range" min="200" max="520" step="10" value="320" aria-label="桌宠体型大小">
     </div>
 
     <div id="memory" class="card">
@@ -136,6 +145,20 @@
       </form>
       <div id="notes" class="list"></div>
     </div>
+
+    <details id="agy-history" class="card agy-history">
+      <summary class="agy-summary">
+        <span class="card-title">AGY 原生历史</span>
+        <span id="agy-history-meta" class="hint">点此检索或同步</span>
+      </summary>
+      <p class="hint">只读检索本机 AGY 对话历史与 Markdown 产物，可一键同步要点或收藏进记事。</p>
+      <form id="agy-search-form" class="row search-row">
+        <input id="agy-query" placeholder="搜一搜 AGY 历史会话…" aria-label="AGY 历史关键词" maxlength="256">
+        <button type="submit" class="ghost-btn" data-icon="search" aria-label="检索历史">检索</button>
+        <button type="button" id="agy-sync" class="ghost-btn" title="增量提炼近期 AGY 会话要点">同步</button>
+      </form>
+      <div id="agy-results" class="list"></div>
+    </details>
 
     <div id="quota-card" class="card" hidden>
       <div class="card-title">AGY 对话额度</div>

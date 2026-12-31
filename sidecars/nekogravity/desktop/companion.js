@@ -43,6 +43,10 @@ small {color:#574784;flex:1;font-size:11px}
 .menu-sec {padding:2px 6px 0;font-size:11px;font-weight:650;color:#6b5b99;letter-spacing:.3px}
 .menu-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 .menu-grid button {text-align:center;padding:5px 4px;font-size:12px;border-radius:8px}
+.menu-files {display:grid;gap:4px}
+.menu-files button {display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 8px;font-size:12px;border-radius:8px}
+.menu-files span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.menu-files em {font-style:normal;font-size:11px;color:#6c5c99;flex:none}
 .menu-split {display:flex;gap:4px}
 .menu-split button {flex:1;text-align:center;padding:5px 6px;font-size:12px;border-radius:9px}
 .activity-label {padding:4px 8px 0;font-size:12px;font-weight:650;color:#574784}
@@ -51,6 +55,13 @@ small {color:#574784;flex:1;font-size:11px}
 .offer {max-width:220px;word-break:break-all}
 .offer div {margin-top:7px}
 `;
+function bytesToBase64(bytes) {
+  if (typeof bytes.toBase64 === 'function') return bytes.toBase64();
+  let binary='';
+  const chunk=0x8000;
+  for (let i=0;i<bytes.length;i+=chunk) binary+=String.fromCharCode(...bytes.subarray(i,i+chunk));
+  return btoa(binary);
+}
 function viewport() {
   return geometry([{id:0,workArea:{x:0,y:0,width:innerWidth,height:innerHeight}}],0,.86);
 }
@@ -123,14 +134,15 @@ export async function mountCompanion({rpc,frame=viewport(),host,assets,mediaBase
   function speak(action) {
     rpc('pet/express',data({action})).catch(()=>{});
   }
-  async function spit() {
+  async function spit(target=null) {
     menu.hidden=true;
     if (reported) return;
-    if (!latest) return say('背包还是空的，拖个文件给我吧。',4,{force:true});
+    const picked=target || latest;
+    if (!picked) return say('背包还是空的，拖个文件给我吧。',4,{force:true});
     reported=true;
     try {
-      const p=partition,operationId=latest.pending||crypto.randomUUID();
-      const result=await rpc('vault/spit',{partition:p,id:latest.id,operation_id:operationId});
+      const p=partition,operationId=picked.pending||crypto.randomUUID();
+      const result=await rpc('vault/spit',{partition:p,id:picked.id,operation_id:operationId});
       if (p===partition) fileAction({action:'spit_proud',operationId,fileName:result.name,restoreHint:result.restoreHint});
     } catch {
       say('没能取回文件，先看看背包里的状态吧。',5,{force:true});
@@ -257,14 +269,47 @@ export async function mountCompanion({rpc,frame=viewport(),host,assets,mediaBase
   }
 
   add(menu,'div','menu-sep');
+  let bagOpen=false;
   const bagRow=add(menu,'div','menu-split');
-  const spitBtn=button(bagRow,'🎒 取回文件',spit);
-  spitBtn.title='取回背包里最新的文件';
+  const spitBtn=button(bagRow,'🎒 背包 ▸',async()=>{
+    if (!latestVaultCount) return spit();
+    bagOpen=!bagOpen;
+    bagFiles.hidden=!bagOpen;
+    if (bagOpen) await refreshBagFiles();
+    syncMenuState();
+  });
+  spitBtn.title='展开查看最近 5 个背包文件并指定取回';
   button(bagRow,'🪟 回侧栏',async()=>{
     menu.hidden=true;
     if (host?.returnToSidecar) await host.returnToSidecar();
     else await rpc('mode',{agyOverlay:false,desktopPet:false});
   }).title='让星米回到 AGY 侧栏';
+  const bagFiles=add(menu,'div','menu-files');
+  bagFiles.hidden=true;
+  async function refreshBagFiles() {
+    try {
+      const {items=[]}=await rpc('vault/list',data());
+      const recent=[...items].sort((a,b)=>(b.created_at||0)-(a.created_at||0)).slice(0,5);
+      bagFiles.replaceChildren();
+      if (!recent.length) {
+        bagFiles.hidden=true;
+        bagOpen=false;
+        return;
+      }
+      for (const item of recent) {
+        const b=add(bagFiles,'button','','');
+        b.type='button';
+        b.title='取回「'+item.name+'」';
+        add(b,'span','',item.name);
+        add(b,'em','',Math.max(1,Math.ceil((item.size||0)/1024))+' KB');
+        b.onclick=()=>{ bagOpen=false; bagFiles.hidden=true; void spit(item); };
+      }
+    } catch {
+      bagFiles.replaceChildren();
+      const b=button(bagFiles,'取回最新文件',()=>{ bagOpen=false; bagFiles.hidden=true; void spit(); });
+      b.style.justifyContent='center';
+    }
+  }
 
   add(menu,'div','menu-sep');
   const ACTIVITY_LABELS={quiet:'安静',balanced:'适中',lively:'元气'};
@@ -385,7 +430,8 @@ export async function mountCompanion({rpc,frame=viewport(),host,assets,mediaBase
       b.classList.toggle('selected',key==='auto' ? !actor?.manualHolding : curPose===key);
     }
     spitBtn.disabled=!latestVaultCount;
-    spitBtn.textContent=latestVaultCount ? '🎒 取回最新文件' : '🎒 背包空空的';
+    if (!latestVaultCount) { bagOpen=false; bagFiles.hidden=true; }
+    spitBtn.textContent=latestVaultCount ? `🎒 背包 (${latestVaultCount}) ${bagOpen?'▾':'▸'}` : '🎒 背包空空的';
     muteBtn.textContent=muted ? '🔇 打开气泡' : '🔊 关闭气泡';
     muteBtn.classList.toggle('selected',muted);
   }
@@ -632,14 +678,19 @@ export async function mountCompanion({rpc,frame=viewport(),host,assets,mediaBase
           if (files.length>32 || files.reduce((n,f)=>n+f.size,0)>16*1024*1024)
             return say('一次最多收 32 个文件，合计别超过 16 MB 哦。');
           const payload=await Promise.all(files.map(async file=>({
-            name:file.name,data:new Uint8Array(await file.arrayBuffer()).toBase64()
+            name:file.name,data:bytesToBase64(new Uint8Array(await file.arrayBuffer()))
           })));
           result=await rpc('vault/swallow',{partition:p,files:payload,operation_id:operationId});
         } else result=await host.feed(files,moving,p,operationId);
         if (p!==partition) return;
         fileAction({action:'eating',operationId,fileName:result.items[0].name});
         if (host && moving && result.items.some(item=>!item.original_removed)) say('副本收好了，有些原件还留在原处。');
-      } catch { say('文件没收进背包，看看是不是被占用了？',5,{force:true}); }
+      } catch (err) {
+        const msg=typeof err?.message==='string' ? err.message : '';
+        const friendly=/账本|文件发生变化|操作冲突|为了保护隐私|为了安全|文件名|系统保留|文件路径|暂不支持/.test(msg)
+          ? msg : '文件没收进背包，看看是不是被占用了？';
+        say(friendly,5,{force:true});
+      }
   },true);
   function render(now) {
     if (hidden || document.hidden) {

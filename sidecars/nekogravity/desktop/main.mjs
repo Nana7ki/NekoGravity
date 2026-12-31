@@ -173,7 +173,7 @@ app.whenReady().then(async()=>{
   ipcMain.handle('geometry',event=>own(event)?frame:null);
   ipcMain.handle('call',async(event,route,data)=>{
     if (!own(event) || ![
-      'chat','memory/append','pet/express','pet/interact','vault/spit','vault/swallow','events-ticket','settings','mode',
+      'chat','memory/append','pet/express','pet/interact','vault/list','vault/spit','vault/swallow','events-ticket','settings','mode',
       'agy/memory/status','agy/memory/search','agy/memory/sync','agy/memory/import'
     ].includes(route))
       throw Error('拒绝访问');

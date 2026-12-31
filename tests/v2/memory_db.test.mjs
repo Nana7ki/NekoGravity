@@ -15,6 +15,9 @@ test('durable pragmas, physical separation, FTS5 and SQL partition checks',async
   for (const p of ['work','chat']) {
     m.append(p,'不同的'+p);
     m.mood(p,'happy');
+    assert.equal(m.recentMoods(p).length,1);
+    assert.equal(m.db.prepare(`SELECT count(*) n FROM ${p}_moods`).get().n,0);
+    m.db.prepare(`INSERT INTO ${p}_moods(action,created_at) VALUES(?,?)`).run('happy',1);
     m.db.prepare(`INSERT INTO ${p}_watermarks VALUES(?,?,?)`).run('x',p,1);
     for (const suffix of ['memories','personas','watermarks','moods']) {
       assert.throws(()=>m.db.exec(`UPDATE ${p}_${suffix} SET partition='${p==='chat'?'work':'chat'}'`),/CHECK/);
@@ -116,6 +119,30 @@ test('v2 to v3 migration preserves correction chains and enforces partitioned ch
   assert.equal(m.clearChatHistory('work').cleared,2);
   assert.deepEqual(m.chatHistory('work'),[]);
   assert.equal(m.chatHistory('chat').length,60);
+});
+test('WP3.3: pinned ordering, soft-delete archive, in-memory mood ring, and 5-snapshot rotation',async t=>{
+  const dir=sandbox(t);
+  const m=await openMemory(dir);
+  t.after(()=>m.close());
+  const a=m.append('work','早期核心规则');
+  const b=m.append('work','较新普通记录');
+  const c=m.append('work','临时要删的记录');
+  m.setPinned('work',a.id,true);
+  const active=m.search('work','',10);
+  assert.equal(active[0].id,a.id);
+  assert.equal(active[0].pinned,true);
+  const archived=m.archive('work',c.id);
+  assert.equal(archived.status,'archived');
+  assert.equal(m.status('work').count,2);
+  assert.ok(!m.search('work','',10).some(r=>r.id===c.id));
+  assert.ok(m.timeline('work',10,true).some(r=>r.id===c.id && r.status==='archived'));
+  for (let i=0;i<70;i++) m.mood('chat','happy');
+  assert.equal(m.recentMoods('chat',64).length,64);
+  assert.equal(m.db.prepare('SELECT count(*) n FROM chat_moods').get().n,0);
+  for (let i=0;i<7;i++) await m.backup('rot-'+i);
+  const manifests=fs.readdirSync(m.snapshots).filter(n=>n.endsWith('.json'));
+  assert.equal(manifests.length,5);
+  assert.equal(fs.readdirSync(m.snapshots).length,10);
 });
 test('missing main with WAL, SHM or snapshots never reinitializes',async t=>{
   for (const name of ['memory.sqlite3-wal','memory.sqlite3-shm','snapshots/old.json']) {

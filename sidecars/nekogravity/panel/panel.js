@@ -58,7 +58,23 @@ let liveContext = { available: false, active: false, currentTask: null, lastUser
 const logs = { chat: [], work: [] }, drafts = { chat: '', work: '' };
 const loadedHistory = { chat: false, work: false };
 let historySeq = 0;
+let heightSaveTimer = null;
 const native = !!window.sidecar?.fetch;
+
+function bytesToBase64(bytes) {
+  if (typeof bytes.toBase64 === 'function') return bytes.toBase64();
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+function formatBytes(bytes) {
+  const n = Number(bytes) || 0;
+  if (n >= 1024 * 1024) return (n / (1024 * 1024)).toFixed(2) + ' MB';
+  return Math.max(0, Math.ceil(n / 1024)) + ' KB';
+}
 
 function notice(text) {
   $('notice').textContent = text;
@@ -75,14 +91,17 @@ function bind(node, event, fn) {
   });
 }
 function errorText(route, detail) {
-  // Keep recovery and integrity warnings actionable, even for a failed drop.
-  if (/账本|文件发生变化|操作冲突/.test(detail)) return detail;
+  // Keep recovery, integrity and explicit safety explanations actionable.
+  if (typeof detail === 'string' && /账本|文件发生变化|操作冲突|为了保护隐私|为了安全|文件名|系统保留|文件路径|暂不支持|这条记事/.test(detail))
+    return detail;
   if (route === 'vault/swallow') return '文件没收进背包，看看是不是被占用了？';
   if (route === 'vault/spit') return '文件还没放回去，先看看背包里的状态吧。';
   if (route === 'vault/list') return '背包没打开，等一会儿再看看吧。';
+  if (route === 'vault/purge') return '缓存没清理成功，稍后再试一次吧。';
   if (route === 'memory/search') return '暂时读不到记事，稍后再看看吧。';
   if (route === 'memory/backup') return '记事没备份好，看看还有多少磁盘空间吧。';
   if (route.startsWith('memory/')) return '这条没记好，保留着原文再试一次吧。';
+  if (route.startsWith('agy/memory/')) return '暂时没读到 AGY 历史记录，稍后再试试吧。';
   if (route === 'settings') return '刚才的设置没存好，再试一次吧。';
   if (route === 'chat') return '刚才那句没传过来，再发一次好吗？';
   if (route === 'chat/history') return '暂时没读到历史对话，稍后再看看吧。';
@@ -406,6 +425,15 @@ async function appearance(state) {
   $('auto-memory').checked = state.settings?.autoMemory !== false;
   mark('activity', state.settings?.activityLevel || 'balanced');
   mark('chat-model', state.chatModel || 'flash_lite');
+  if (state.petPrefs) {
+    if (Number.isInteger(state.petPrefs.height) && $('pet-height')) {
+      $('pet-height').value = String(state.petPrefs.height);
+      $('pet-height-val').textContent = state.petPrefs.height + ' px';
+    }
+    if (typeof state.petPrefs.muted === 'boolean' && $('mute-bubbles')) {
+      $('mute-bubbles').checked = state.petPrefs.muted;
+    }
+  }
   const memCount = state.memory?.count ?? 0;
   $('memory-summary').textContent = `这里有 ${memCount} 条记事。打开自动记事后，星米也会从 AGY 对话里记下你的偏好。`;
 
@@ -484,18 +512,128 @@ function entry(label, caption, action, callback) {
 }
 
 let searchVersion = 0;
+function noteEntry(r) {
+  const row = document.createElement('div');
+  row.className = 'entry';
+  const info = document.createElement('div');
+  if (r.pinned) {
+    const badge = document.createElement('span');
+    badge.className = 'pin-badge';
+    badge.textContent = '置顶';
+    info.append(badge);
+  }
+  info.append(document.createTextNode(r.text));
+  const small = document.createElement('small');
+  small.textContent = new Date(r.created_at).toLocaleString('zh-CN');
+  info.append(small);
+  const actions = document.createElement('div');
+  actions.className = 'entry-actions';
+  const makeBtn = (label, cls, fn) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    if (cls) b.className = cls;
+    b.textContent = label;
+    bind(b, 'click', async () => {
+      b.disabled = true;
+      try { await fn(); } finally { b.disabled = false; }
+    });
+    return b;
+  };
+  actions.append(
+    makeBtn(r.pinned ? '取消置顶' : '置顶', '', async () => {
+      await api('memory/pin', { id: r.id, pinned: !r.pinned });
+      notice(r.pinned ? '已取消置顶。' : '已置顶这条记事。');
+      await search();
+    }),
+    makeBtn('更正', '', () => {
+      correctId = r.id;
+      $('note').value = r.text;
+      $('cancel').hidden = false;
+      $('save').textContent = '保存更正';
+      $('note').focus();
+    }),
+    makeBtn('删除', 'danger', async () => {
+      await api('memory/delete', { id: r.id });
+      if (correctId === r.id) resetEdit();
+      notice('已移出当前记事列表。');
+      await Promise.all([search(), refresh(false)]);
+    })
+  );
+  row.append(info, actions);
+  return row;
+}
+
 async function search() {
   const request = ++searchVersion, p = part;
   const rows = await api('memory/search', { query: $('query').value });
   if (part !== p || request !== searchVersion) return;
-  $('notes').replaceChildren(...rows.map(r => entry(r.text, new Date(r.created_at).toLocaleString('zh-CN'), '更正', () => {
-    correctId = r.id;
-    $('note').value = r.text;
-    $('cancel').hidden = false;
-    $('save').textContent = '保存更正';
-    $('note').focus();
-  })));
+  $('notes').replaceChildren(...rows.map(noteEntry));
   if (!rows.length) $('notes').textContent = $('query').value ? '没找到这条，换个词试试？' : '还没有记事，写下第一件小事吧。';
+}
+
+let agySearchVersion = 0;
+async function loadAgyHistoryStatus() {
+  const st = await api('agy/memory/status', {});
+  $('agy-history-meta').textContent = st?.available
+    ? `${st.conversationCount || 0} 条会话 · ${st.ftsChunkCount || 0} 段索引`
+    : '本机暂无 AGY 历史索引';
+}
+async function searchAgyHistory() {
+  const seq = ++agySearchVersion;
+  const query = $('agy-query').value.trim();
+  const hits = await api('agy/memory/search', { query, limit: 8 });
+  if (seq !== agySearchVersion) return;
+  const list = Array.isArray(hits) ? hits : [];
+  if (!list.length) {
+    $('agy-results').textContent = query ? '没找到相关历史会话，换个词试试？' : '暂无可展示的 AGY 历史会话。';
+    return;
+  }
+  $('agy-results').replaceChildren(...list.map(item => {
+    const row = document.createElement('div');
+    row.className = 'entry';
+    const info = document.createElement('div');
+    const title = item.title || item.id || '未命名会话';
+    info.append(document.createTextNode(title));
+    const small = document.createElement('small');
+    small.textContent = [item.workspace, item.snippet].filter(Boolean).join(' · ').slice(0, 140) || '历史对话';
+    info.append(small);
+    const artBox = document.createElement('div');
+    artBox.className = 'agy-artifacts';
+    artBox.hidden = true;
+    info.append(artBox);
+    const actions = document.createElement('div');
+    actions.className = 'entry-actions';
+    const artBtn = document.createElement('button');
+    artBtn.type = 'button';
+    artBtn.textContent = '产物';
+    bind(artBtn, 'click', async () => {
+      if (!artBox.hidden) { artBox.hidden = true; return; }
+      artBtn.disabled = true;
+      try {
+        const arts = await api('agy/memory/artifacts', { conversation_id: item.id });
+        const arr = Array.isArray(arts) ? arts : [];
+        artBox.textContent = arr.length
+          ? arr.map(a => `• ${a.name}\n${(a.excerpt || '').slice(0, 160)}`).join('\n\n')
+          : '该会话没有可预览的 Markdown 产物。';
+        artBox.hidden = false;
+      } finally { artBtn.disabled = false; }
+    });
+    const impBtn = document.createElement('button');
+    impBtn.type = 'button';
+    impBtn.textContent = '收入记事';
+    bind(impBtn, 'click', async () => {
+      impBtn.disabled = true;
+      try {
+        const summary = [title, item.snippet].filter(Boolean).join('：').slice(0, 480);
+        await api('agy/memory/import', { text: summary, tags: ['agy-native'] });
+        notice('已把这条历史收入当前记事。');
+        await Promise.all([search(), refresh(false)]);
+      } finally { impBtn.disabled = false; }
+    });
+    actions.append(artBtn, impBtn);
+    row.append(info, actions);
+    return row;
+  }));
 }
 
 function resetEdit() {
@@ -506,7 +644,14 @@ function resetEdit() {
 }
 
 async function list() {
-  const { items } = await api('vault/list');
+  const { items, stats } = await api('vault/list');
+  if (stats && $('vault-usage')) {
+    const returned = stats.returnedCount > 0
+      ? `（含 ${stats.returnedCount} 个已取回缓存 ${formatBytes(stats.returnedBytes)}）`
+      : '';
+    $('vault-usage').textContent = `背包空间：${formatBytes(stats.totalBytes)}${returned}`;
+    $('vault-purge').hidden = !(stats.returnedCount > 0);
+  }
   $('items').replaceChildren(...items.map(r => entry(r.name, Math.ceil(r.size / 1024) + ' KB', r.pending ? '继续取回' : '取回文件', async () => {
     const p = part, operationId = r.pending || crypto.randomUUID();
     const result = await api('vault/spit', { partition: p, id: r.id, operation_id: operationId });
@@ -525,7 +670,7 @@ async function upload(files, from) {
   const p = part, operationId = crypto.randomUUID();
   const payload = await Promise.all(files.map(async file => ({
     name: file.name,
-    data: new Uint8Array(await file.arrayBuffer()).toBase64(),
+    data: bytesToBase64(new Uint8Array(await file.arrayBuffer())),
   }))).catch(() => { throw Object.assign(new Error(), { friendly: '读不到这个文件，看看它还在原处吗？' }); });
   if (from) origins.set(operationId, from);
   try {
@@ -626,6 +771,23 @@ bind($('edit'), 'submit', async () => {
   await search();
 });
 bind($('backup'), 'click', async () => { await api('memory/backup'); notice('记事备份好啦。'); });
+bind($('vault-purge'), 'click', async () => {
+  const res = await api('vault/purge', { maxAgeMs: 0 });
+  notice(res.purged > 0 ? `已清理 ${res.purged} 个缓存副本，释放 ${formatBytes(res.freedBytes)}。` : '当前没有可清理的已取回缓存。');
+  await list();
+});
+bind($('agy-search-form'), 'submit', searchAgyHistory);
+bind($('agy-sync'), 'click', async () => {
+  const res = await api('agy/memory/sync', { max_sessions: 10 });
+  notice(res.added > 0 ? `从 AGY 历史提炼了 ${res.added} 条新要点。` : '近期 AGY 历史已经同步过啦。');
+  await Promise.all([loadAgyHistoryStatus(), search(), refresh(false)]);
+});
+$('agy-history')?.addEventListener('toggle', () => {
+  if ($('agy-history').open) {
+    loadAgyHistoryStatus().catch(() => {});
+    searchAgyHistory().catch(() => {});
+  }
+});
 bind($('choose'), 'click', () => $('files').click());
 bind($('files'), 'change', async () => {
   const files = [...$('files').files];
@@ -636,6 +798,19 @@ bind($('auto-memory'), 'change', async () => {
   const autoMemory = $('auto-memory').checked;
   try { await api('settings', { autoMemory }); }
   catch (error) { $('auto-memory').checked = !autoMemory; throw error; }
+});
+bind($('mute-bubbles'), 'change', async () => {
+  const muted = $('mute-bubbles').checked;
+  try { await api('settings', { muted }); }
+  catch (error) { $('mute-bubbles').checked = !muted; throw error; }
+});
+$('pet-height')?.addEventListener('input', () => {
+  const petHeight = Number($('pet-height').value);
+  $('pet-height-val').textContent = petHeight + ' px';
+  clearTimeout(heightSaveTimer);
+  heightSaveTimer = setTimeout(() => {
+    api('settings', { petHeight }).catch(error => notice(error.friendly || '体型设置没存好，再试一次吧。'));
+  }, 220);
 });
 for (const b of all('[data-activity]')) bind(b, 'click', async () => {
   const { activityLevel } = await api('settings', { activityLevel: b.dataset.activity });

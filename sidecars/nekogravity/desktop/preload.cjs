@@ -8,7 +8,7 @@ contextBridge.exposeInMainWorld('neko',{
   ready:()=>ipcRenderer.send('ready'),failed:()=>ipcRenderer.send('failed'),
   call:(route,data)=>{
     if (route==='vault/swallow' || ![
-      'events-ticket','chat','memory/append','pet/express','pet/interact','vault/spit','settings','mode',
+      'events-ticket','chat','memory/append','pet/express','pet/interact','vault/list','vault/spit','settings','mode',
       'agy/memory/status','agy/memory/search','agy/memory/sync','agy/memory/import'
     ].includes(route))
       throw Error('拒绝访问');

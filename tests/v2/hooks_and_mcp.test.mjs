@@ -53,6 +53,10 @@ test('L1 is work-only, active, redacted, well-formed UTF-8 within 1500 bytes and
   assert.doesNotMatch(text,/SHOULD_NOT_LEAK|隔离标识|失效标识|�/);
   assert.ok(Buffer.byteLength(text)<=1500 && Buffer.byteLength(text)>1400);
   assert.equal(m.status('work').count,3);
+  const pinned=m.append('work','第一优先置顶规则');
+  m.setPinned('work',pinned.id,true);
+  const pinnedOut=await hook('session_start',dir,{hook_event_name:'SessionStart'});
+  assert.match(pinnedOut.injectSteps[0].systemMessage.systemMessage,/^工作记忆[^\n]*\n• 第一优先置顶规则/);
   m.append('work','"星米🌙"'.repeat(500));
   const raw=await child(['hooks/session_start.mjs'],dir,'{}');
   assert.ok(Buffer.byteLength(raw)<=1500);
@@ -122,8 +126,8 @@ const frame=s=>'Content-Length: '+Buffer.byteLength(s)+'\r\n\r\n'+s;
 const value=msg=>JSON.parse(msg.result.content[0].text);
 
 const uri='ui://nekogravity/app.html', mimeType='text/html;profile=mcp-app';
-const appNames=['status','chat','chat_history','chat_clear','interact','mode','settings','vault_list','vault_swallow','vault_spit',
-  'memory_search','memory_append','memory_correct','memory_backup','persona_set','get_clip','get_poster'].map(n=>'app_'+n);
+const appNames=['status','chat','chat_history','chat_clear','interact','mode','settings','vault_list','vault_swallow','vault_spit','vault_purge',
+  'memory_search','memory_append','memory_correct','memory_pin','memory_delete','memory_backup','persona_set','get_clip','get_poster'].map(n=>'app_'+n);
 
 test('MCP both byte framings, initialized notification, model and app tools, strict validation and partition separation',async t=>{
   const dir=sandbox(t);
@@ -143,8 +147,8 @@ test('MCP both byte framings, initialized notification, model and app tools, str
   assert.equal(messages[0].result.protocolVersion,'2024-11-05');
   const definitions=messages[1].result.tools;
   assert.deepEqual(messages[0].result.capabilities,{tools:{},resources:{}});
-  assert.equal(definitions.length,29);
-  assert.equal(modelTools.length,11);
+  assert.equal(definitions.length,34);
+  assert.equal(modelTools.length,13);
   assert.deepEqual(definitions.filter(x=>modelTools.some(y=>y.name===x.name)),modelTools);
   const entry=definitions.find(x=>x.name==='open_xingmi');
   assert.equal(entry.title,'星米');
@@ -312,16 +316,24 @@ test('app tools share the live writer for chat, settings, persona, notes, backup
   assert.equal(inventory.items.length,1);
   const {id}=inventory.items[0];
   assert.equal(uploadResult.items[0].id,id);
-  const [correct,search,other,backup,spit,panel,status,hist,cleared]=await run([
-    ['app_memory_correct',{id:note.id,text:'草莓'}],['app_memory_search',{query:'草莓'}],
+  const [correct,pinnedNote,search,other,backup,spit,purged,delNote,panel,status,hist,cleared]=await run([
+    ['app_memory_correct',{id:note.id,text:'草莓'}],
+    ['app_memory_pin',{id:note.id+1,pinned:true}],
+    ['app_memory_search',{query:'草莓'}],
     ['app_memory_search',{partition:'work'}],['app_memory_backup',{}],
-    ['app_vault_spit',{id,operation_id:'restore-1'}],['app_mode',{desktopPet:false}],['app_status',{}],
+    ['app_vault_spit',{id,operation_id:'restore-1'}],
+    ['app_vault_purge',{maxAgeMs:0}],
+    ['app_memory_delete',{id:note.id+1}],
+    ['app_mode',{desktopPet:false}],['app_status',{}],
     ['app_chat_history',{partition:'chat'}],['app_chat_clear',{partition:'chat'}]]);
   assert.equal(correct.supersedes_id,note.id);
+  assert.equal(pinnedNote.pinned,true);
   assert.equal(search.items[0].text,'草莓');
   assert.deepEqual(other.items,[]);
   assert.match(backup.sha256,/^[a-f0-9]{64}$/);
   assert.equal(spit.name,'roundtrip.bin');
+  assert.equal(purged.purged,1);
+  assert.equal(delNote.status,'archived');
   assert.ok(fs.readFileSync(path.join(desktop,spit.name)).equals(bytes));
   assert.equal(panel.mode,'sidecar_panel');
   assert.equal(stops,1);

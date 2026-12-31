@@ -252,6 +252,10 @@ input[type=checkbox] { margin:0; width:16px; height:16px }
     <button id="choose"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>选择文件，或拖到这里</button>
     <input type="file" id="files" multiple hidden>
     <p class="hint">每次最多 32 个文件，共 8 MiB。背包只收副本，放回桌面时遇到重名会自动改名。</p>
+    <div class="row">
+      <span id="vaultUsage" class="hint" style="margin-right:auto">背包空间：0 KB</span>
+      <button type="button" id="vaultPurge" hidden>清理已取回缓存</button>
+    </div>
     <div id="items" class="list"></div>
   </section>
   <section id="prefs" class="panel" hidden>

@@ -30,11 +30,11 @@ const readonly = new Set(['/api/status','/api/memory/search','/api/memory/timeli
   '/api/agy/memory/status','/api/agy/memory/search','/api/agy/memory/artifacts']);
 const toolPaths = new Map(tools.map(t=>['/api/'+t.name.replaceAll('_','/'),t.name]));
 const routes = new Set([...readonly,...toolPaths.keys(),'/api/memory/backup','/api/persona/set',
-  '/api/vault/swallow','/api/vault/spit','/api/chat','/api/chat/clear','/api/skin','/api/mode','/api/events-ticket',
+  '/api/vault/swallow','/api/vault/spit','/api/vault/purge','/api/chat','/api/chat/clear','/api/skin','/api/mode','/api/events-ticket',
   '/api/agy/memory/sync','/api/agy/memory/import','/api/pet/interact']);
 const mcpAppRoutes = new Set(['/api/status','/api/chat','/api/chat/history','/api/chat/clear','/api/pet/interact','/api/mode','/api/settings',
-  '/api/vault/list','/api/vault/swallow','/api/vault/spit','/api/memory/search','/api/memory/append',
-  '/api/memory/correct','/api/memory/backup','/api/persona/set']);
+  '/api/vault/list','/api/vault/swallow','/api/vault/spit','/api/vault/purge','/api/memory/search','/api/memory/append',
+  '/api/memory/correct','/api/memory/pin','/api/memory/delete','/api/memory/backup','/api/persona/set']);
 const ACTIVITY_LEVELS = new Set(['quiet','balanced','lively']);
 const WORK_TTL_MS = 35000;
 const INTERNAL_CID_TTL_MS = 10 * 60 * 1000;
@@ -59,6 +59,10 @@ function problem(e) {
   if (e instanceof LedgerRecoveryNeededError || e instanceof LedgerCorruptError ||
       e instanceof ConflictError || e instanceof IntegrityError) return [409,e.message];
   if (e instanceof AgyError) return [502,e.message];
+  if (e instanceof TypeError && typeof e.message==='string' &&
+      /^(?:为了|文件名|系统保留|文件路径|暂不支持|记忆内容|请选择|文件数量|写点想说|这条记事|清理时间)/.test(e.message)) {
+    return [400,e.message];
+  }
   if (e instanceof SyntaxError || e instanceof TypeError || e instanceof RangeError) return [400,'请检查输入内容和文件位置。'];
   return [503,'操作未完成，请检查文件或稍后再试。'];
 }
@@ -74,25 +78,68 @@ async function bodyOf(req,route) {
   return strictJSON(Buffer.concat(chunks));
 }
 
-function drainTickets(dir,store,options={}) {
+const TICKET_QUARANTINE_CAP = 20;
+const TICKET_MAX_AGE_MS = 7 * 24 * 3600 * 1000;
+const TICKET_MAX_RETRIES = 3;
+
+function quarantineTicket(dir,file,name) {
+  try {
+    const qDir = prepareDir(path.join(dir,'quarantine'));
+    const target = path.join(qDir,`${Date.now()}-${name}`);
+    fs.renameSync(file,target);
+    const items = fs.readdirSync(qDir)
+      .filter(n=>n.endsWith('.json'))
+      .map(n=>({name:n,ts:Number(n.split('-')[0])||0}))
+      .sort((a,b)=>b.ts-a.ts || b.name.localeCompare(a.name));
+    for (const stale of items.slice(TICKET_QUARANTINE_CAP)) {
+      fs.rmSync(path.join(qDir,stale.name),{force:true});
+    }
+  } catch {
+    try { fs.rmSync(file,{force:true}); } catch { /* ignore */ }
+  }
+}
+
+export function drainTickets(dir,store,options={}) {
   let changed = false;
   const isInternal = typeof options.isInternalCid === 'function' ? options.isInternalCid : () => false;
+  const failures = options.failures instanceof Map ? options.failures : new Map();
+  const now = options.now ?? Date.now();
   try {
     for (const name of fs.readdirSync(dir).filter(n=>/^[a-f0-9-]{36}\.json$/.test(n)).slice(0,128)) {
+      const file = path.join(dir,name);
       try {
-        const file = path.join(dir,name);
-        if (checkChain(file).size>16384) continue;
+        const stat = checkChain(file);
+        if (stat.size>16384) {
+          quarantineTicket(dir,file,name);
+          failures.delete(name);
+          continue;
+        }
         const row = strictJSON(fs.readFileSync(file));
         const {cid,time} = row;
-        if (!Number.isSafeInteger(time) || typeof cid!=='string') continue;
+        if (!Number.isSafeInteger(time) || typeof cid!=='string' ||
+            time <= 0 || now - time > TICKET_MAX_AGE_MS) {
+          quarantineTicket(dir,file,name);
+          failures.delete(name);
+          continue;
+        }
         if (/^__nekogravity_/i.test(cid) || isInternal(cid)) {
           fs.unlinkSync(file);
+          failures.delete(name);
           continue;
         }
         const result = consolidateTicket(row,store,options);
         if (result?.added>0) changed = true;
         fs.unlinkSync(file);
-      } catch { /* retain invalid or uncommitted tickets for inspection */ }
+        failures.delete(name);
+      } catch (err) {
+        const count = (failures.get(name) || 0) + 1;
+        if (err instanceof SyntaxError || err instanceof TypeError || count >= TICKET_MAX_RETRIES) {
+          quarantineTicket(dir,file,name);
+          failures.delete(name);
+        } else {
+          failures.set(name, count);
+        }
+      }
     }
   } catch { /* retry on next tick */ }
   return changed;
@@ -392,7 +439,7 @@ function service(dir,store,vault,rpc,drivers,options={}) {
   const core = {store,express,rpc,agyRoot,getQuota:()=>quota,getChatModel:()=>chatModel};
   function runTool(name,args) {
     const result=invoke(core,name,args);
-    if (['memory_append','memory_correct','agy_memory_sync'].includes(name)) publish();
+    if (['memory_append','memory_correct','memory_pin','memory_delete','agy_memory_sync'].includes(name)) publish();
     return result;
   }
   async function dispatch(route,args={},local=false,desktop=false) {
@@ -426,7 +473,14 @@ function service(dir,store,vault,rpc,drivers,options={}) {
       case '/api/chat': return soulChat(core,p,args.text,args.session);
       case '/api/chat/history': return {items:store.chatHistory(p,args.limit===undefined?60:args.limit)};
       case '/api/chat/clear': return store.clearChatHistory(p);
-      case '/api/vault/list': return {items:vault.list(),state:vault.ledgerState()};
+      case '/api/vault/list': return {items:vault.list(),state:vault.ledgerState(),stats:vault.stats()};
+      case '/api/vault/purge': {
+        const maxAgeMs = args.maxAgeMs === undefined ? 0 : args.maxAgeMs;
+        const res = vault.purgeReturned(maxAgeMs);
+        inventory();
+        publish();
+        return {...res,stats:vault.stats()};
+      }
       case '/api/vault/swallow': {
         if (desktop && args.offer) {
           if (live.offerInfo()?.id!==args.offer) throw new TypeError();
@@ -631,11 +685,13 @@ export async function startSidecar({dir=dataDir(),port=0,desktop=path.join(os.ho
     owner.exec('BEGIN EXCLUSIVE');
     store = await openMemory(dir);
     const vault = new Vault(path.join(dir,'vault'),desktop);
+    try { vault.purgeReturned(7 * 24 * 3600 * 1000); } catch { /* best-effort startup purge */ }
     const shouldPollNative = pollNative !== undefined ? Boolean(pollNative) : (watch !== false || agyRoot !== undefined);
     core = service(dir,store,vault,rpc,drivers,{agyRoot,pollNative:shouldPollNative,
       longWorkMs,minWorkMs,announceCooldownMs,doneCooldownMs});
     core.tickActivity();
     const tickets = prepareDir(path.join(dir,'tickets'));
+    const ticketFailures = new Map();
     if (watch && fs.existsSync(desktop)) {
       watcher = core.watchDesktop();
     }
@@ -668,7 +724,7 @@ export async function startSidecar({dir=dataDir(),port=0,desktop=path.join(os.ho
     timer = setInterval(()=>{
       ticks++;
       core.tickActivity({probeNative:ticks%3===0});
-      if (drainTickets(tickets,store,{autoMemory:core.getSettings().autoMemory,isInternalCid:core.isInternalCid})) core.publish();
+      if (drainTickets(tickets,store,{autoMemory:core.getSettings().autoMemory,isInternalCid:core.isInternalCid,failures:ticketFailures})) core.publish();
       if (ticks===6 || ticks%300===0) silentSync();
       if (ticks%15===0) {
         for (const res of core.clients.keys()) res.write(': heartbeat\n\n');

@@ -439,6 +439,42 @@ select { height:38px }
 .entry:first-child { border-top:0; padding-top:4px }
 .entry small { display:block; margin-top:3px }
 .entry button { flex:none; padding:5px 10px; color:var(--accent) }
+.entry-actions { display:flex; align-items:center; gap:5px; flex:none; flex-wrap:wrap; justify-content:flex-end }
+.entry-actions button { padding:4px 8px; font-size:11.5px }
+.entry-actions .danger { color:#fda4af }
+.pin-badge {
+  display:inline-block;
+  margin-right:6px;
+  padding:1px 6px;
+  border-radius:999px;
+  font-size:10.5px;
+  font-weight:650;
+  background:var(--accent-deep);
+  color:#ece6ff;
+  vertical-align:middle;
+}
+.vault-bar { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap }
+.pref-line { margin-top:4px }
+.pref-range { padding:0; height:22px; background:transparent; border:0; accent-color:var(--accent) }
+.agy-summary {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  cursor:pointer;
+  list-style:none;
+}
+.agy-summary::-webkit-details-marker { display:none }
+.agy-artifacts {
+  margin-top:6px;
+  padding:7px 9px;
+  border-radius:9px;
+  background:#0f101a;
+  border:1px solid var(--line);
+  font-size:11.5px;
+  color:#cfd3ec;
+  white-space:pre-wrap;
+}
 
 .quota-line {
   display:flex;

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { checkPath, safePath, redact } from '../../lib/redactor.mjs';
+import { checkPath, safePath, safeName, redact, isCloudReparseTag, isDangerousReparse } from '../../lib/redactor.mjs';
 import { strictJSON } from '../../lib/common.mjs';
 
 test('credentials, cookies, PEM, username and local paths are scrubbed',()=>{
@@ -31,4 +32,24 @@ test('duplicate keys including escaped names, infinity, invalid UTF-8 and deep n
   for (const raw of ['{"x":1,"x":2}','{"a":{"x":1,"\\u0078":0}}','[1e999]',Buffer.from([34,255,34]),
     '['.repeat(80)+']'.repeat(80)]) assert.throws(()=>strictJSON(raw));
   assert.deepEqual(strictJSON('[{"x":"x:5"},{"x":1}]'),[{x:'x:5'},{x:1}]);
+});
+test('WP3.2: OneDrive/Cloud placeholder reparse points are allowed only when realpath is unredirected, and rejection messages explain why',()=>{
+  const selfPath=path.resolve('plugin.json');
+  // Cloud reparse tags (IO_REPARSE_TAG_CLOUD* / ONEDRIVE) with unredirected realPath are safe
+  assert.equal(isCloudReparseTag(0x9000001A),true);
+  assert.equal(isCloudReparseTag(0x9000301A),true);
+  assert.equal(isCloudReparseTag(0x80000021),true);
+  assert.equal(isCloudReparseTag(0xA0000003),false);
+  assert.equal(isCloudReparseTag(0xA000000C),false);
+  assert.equal(isDangerousReparse(selfPath,0x400,{tag:0x9000001A,realPath:selfPath}),false);
+  assert.equal(isDangerousReparse(selfPath,0x400 | 0x00400000,{tag:0,realPath:selfPath}),false);
+  // Redirected realPath or junction/symlink reparse tags stay strictly blocked
+  assert.equal(isDangerousReparse(selfPath,0x400,{tag:0x9000001A,realPath:path.resolve('README.md')}),true);
+  assert.equal(isDangerousReparse(selfPath,0x400,{tag:0xA0000003,realPath:selfPath}),true);
+  assert.equal(isDangerousReparse(selfPath,0x400,{tag:0xA000000C,realPath:selfPath}),true);
+  assert.equal(isDangerousReparse(selfPath,0x400,{tag:0,realPath:selfPath}),true);
+  // Clear Chinese rejection reasons
+  assert.throws(()=>safeName('secret.pem'),/隐私|敏感凭证/);
+  assert.throws(()=>safeName('doc~1.txt'),/特殊字符|~/);
+  assert.throws(()=>safeName('System32'),/受限目录/);
 });

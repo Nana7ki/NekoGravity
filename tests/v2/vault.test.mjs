@@ -81,7 +81,7 @@ test('spit records pending first, guards unrelated calls, recovers after final c
   assert.throws(()=>again.swallow([source]),ConflictError);
   assert.throws(()=>again.spitOut(id,dir,'another'),ConflictError);
   const receipt=again.spitOut(id,dir,'restore');
-  assert.match(receipt.name,/^报告_哈基米吐回_[a-f0-9]{4}\.txt$/);
+  assert.match(receipt.name,/^报告_星米取回_[a-f0-9]{4}\.txt$/);
   assert.deepEqual(again.spitOut(id,dir,'restore'),receipt);
   assert.equal(fs.readdirSync(dir).filter(n=>n.endsWith('.txt')).length,2);
   assert.equal(fs.readFileSync(source,'utf8'),'original');
@@ -145,4 +145,29 @@ test('parallel processes serialize a repeated operation under .lock',async t=>{
   assert.equal(v.list().length,1);
   assert.equal(fs.readdirSync(v.files).length,1);
   assert.ok(!fs.existsSync(v.lock));
+});
+test('WP3.4: vault stats and purgeReturned reclaim returned blobs while keeping ledger idempotency',t=>{
+  const {v,source,desktop}=setup(t);
+  const [{id:id1}]=v.swallow([source],'copy','op-1');
+  const [{id:id2}]=v.swallow([source],'copy','op-2');
+  const spitRes=v.spitOut(id1,desktop,'spit-1');
+  let st=v.stats();
+  assert.equal(st.storedCount,1);
+  assert.equal(st.returnedCount,1);
+  assert.ok(st.returnedBytes>0 && st.totalBytes===st.storedBytes+st.returnedBytes);
+  // Age filter skips fresh returned blob
+  const skipped=v.purgeReturned(60*60*1000);
+  assert.equal(skipped.purged,0);
+  assert.equal(skipped.remainingReturned,1);
+  // Zero-age purge reclaims returned blob only, keeps stored blob and idempotent spit receipt
+  const cleaned=v.purgeReturned(0);
+  assert.equal(cleaned.purged,1);
+  assert.ok(cleaned.freedBytes>0);
+  assert.equal(fs.existsSync(path.join(v.files,id1)),false);
+  assert.equal(fs.existsSync(path.join(v.files,id2)),true);
+  assert.deepEqual(v.spitOut(id1,desktop,'spit-1'),spitRes);
+  assert.equal(v.ledgerState(),'ok');
+  st=v.stats();
+  assert.equal(st.returnedCount,0);
+  assert.equal(st.storedCount,1);
 });

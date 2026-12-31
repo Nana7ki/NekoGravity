@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { atomicWrite, validId } from '../lib/common.mjs';
-import { checkChain, prepareDir } from '../lib/redactor.mjs';
+import { checkChain, prepareDir, redact } from '../lib/redactor.mjs';
 import { hook, hookDataDir, strictJSON } from './input.mjs';
 
 function runtimePort(baseDir) {
@@ -66,7 +66,7 @@ await hook('Stop', async row => {
       rawTranscript.length <= 1024 ? rawTranscript : undefined;
     const rawInput = row.lastUserInput ?? row.last_user_input;
     const lastUserInput = typeof rawInput === 'string' && rawInput.length > 0
-      ? rawInput.slice(0, 1024) : undefined;
+      ? redact(rawInput.slice(0, 1024)) : undefined;
     const dir = prepareDir(path.join(baseDir, 'tickets'));
     const ticket = {
       cid, time: Date.now(),
